@@ -15,7 +15,6 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
-  ShieldCheck,
   Sparkles,
   Trash2,
   UserCheck,
@@ -469,12 +468,17 @@ export function AdminDashboard({
       <header className="glass-header no-print sticky top-0 z-30">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-indigo-900 text-white shadow-sm">
-              <ShieldCheck className="h-5 w-5 text-emerald-300" aria-hidden="true" />
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200/90 bg-white p-1 shadow-xs">
+              <img
+                src="/brand-mark.png"
+                alt="Logo Langit Perangkat"
+                data-testid="admin-brand-logo"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg whitespace-nowrap">
-                Langit Pembelajaran
+                Langit Perangkat
               </h1>
               <p className="hidden truncate text-[11px] font-medium text-slate-500 sm:block">
                 Panel Admin RPPM SMP (Fase D)
@@ -1424,7 +1428,7 @@ export function AdminDashboard({
       </main>
 
       <footer className="glass-header no-print border-t border-slate-200/80 py-4 text-center text-xs text-slate-600">
-        Langit Pembelajaran · Panel Admin RPPM SMP (Fase D)
+        Langit Perangkat · Panel Admin RPPM SMP (Fase D)
       </footer>
 
       {/* Modals */}

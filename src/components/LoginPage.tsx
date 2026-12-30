@@ -2,7 +2,6 @@ import { useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   ArrowRight,
-  BookOpenCheck,
   Eye,
   EyeOff,
   Loader2,
@@ -74,14 +73,17 @@ export function LoginPage({
       <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col justify-center">
         {/* Brand Header */}
         <div className="mb-7 text-center">
-          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-white/25 bg-white/15 text-white shadow-lg backdrop-blur-md">
-            <BookOpenCheck className="h-7 w-7 text-emerald-300" aria-hidden="true" />
+          <div className="mx-auto inline-flex items-center justify-center rounded-2xl border border-white/60 bg-white/95 px-6 py-3.5 shadow-xl shadow-slate-950/25 backdrop-blur-md">
+            <img
+              src="/logo.png"
+              alt="Langit Perangkat — Pusat Distribusi Digital Perangkat Pembelajaran"
+              data-testid="login-brand-logo"
+              className="h-14 w-auto max-w-[270px] object-contain sm:h-16 sm:max-w-[310px]"
+            />
           </div>
-          <h1 className="text-3xl font-bold tracking-tight text-white [text-wrap:balance]">
-            Langit Pembelajaran
-          </h1>
-          <p className="mt-2 text-sm text-indigo-100/90">
-            Studio RPPM & Lembar Kerja Murid (LKM) SMP Fase D siap cetak
+          <h1 className="sr-only">Langit Perangkat</h1>
+          <p className="mt-3 text-sm text-indigo-100/90">
+            Studio RPPM &amp; Lembar Kerja Murid (LKM) SMP Fase D siap cetak
           </p>
         </div>
 
@@ -220,7 +222,7 @@ export function LoginPage({
       </div>
 
       <footer className="relative z-10 mt-8 text-center text-xs text-indigo-100/80">
-        Langit Pembelajaran · Perangkat pembelajaran mendalam untuk murid SMP Indonesia
+        Langit Perangkat · Perangkat pembelajaran mendalam untuk murid SMP Indonesia
       </footer>
     </div>
   );
