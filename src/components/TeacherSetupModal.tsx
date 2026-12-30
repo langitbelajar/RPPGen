@@ -1,16 +1,30 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   BookMarked,
+  CalendarDays,
   CheckCircle2,
   Clock,
   Loader2,
   Lock,
+  MapPin,
   Save,
   ShieldCheck,
 } from 'lucide-react';
 import type { CurriculumEdition, IdentitasTerkunci } from '../types';
-import { normalizeCurriculumEdition, normalizeNipType } from '../utils/helpers';
+import {
+  formatSignaturePlaceAndDate,
+  getTodayIsoDate,
+  normalizeCurriculumEdition,
+  normalizeNipType,
+  normalizePrintCity,
+  normalizePrintDateIso,
+} from '../utils/helpers';
+
+export interface TeacherPrintSettingsInput {
+  printCity: string;
+  printDate: string;
+}
 
 interface TeacherSetupModalProps {
   isOpen: boolean;
@@ -18,7 +32,14 @@ interface TeacherSetupModalProps {
   identitas: IdentitasTerkunci;
   initialJpPerWeek?: number;
   initialEdition?: CurriculumEdition;
-  onSave: (jpPerWeek: number, curriculumEdition: CurriculumEdition) => Promise<void>;
+  initialPrintCity?: string;
+  initialPrintDate?: string;
+  initialFocusSection?: 'jp' | 'print';
+  onSave: (
+    jpPerWeek: number,
+    curriculumEdition: CurriculumEdition,
+    printSettings: TeacherPrintSettingsInput,
+  ) => Promise<void>;
   onClose?: () => void;
 }
 
@@ -30,6 +51,9 @@ export function TeacherSetupModal({
   identitas,
   initialJpPerWeek,
   initialEdition,
+  initialPrintCity,
+  initialPrintDate,
+  initialFocusSection = 'jp',
   onSave,
   onClose,
 }: TeacherSetupModalProps) {
@@ -44,8 +68,16 @@ export function TeacherSetupModal({
   const [selectedEdition, setSelectedEdition] = useState<CurriculumEdition>(() =>
     normalizeCurriculumEdition(initialEdition),
   );
+  const [printCityInput, setPrintCityInput] = useState<string>(() =>
+    normalizePrintCity(initialPrintCity),
+  );
+  const [printDateInput, setPrintDateInput] = useState<string>(() =>
+    normalizePrintDateIso(initialPrintDate),
+  );
   const [isSaving, setIsSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const printSectionRef = useRef<HTMLDivElement | null>(null);
+  const printCityFieldRef = useRef<HTMLInputElement | null>(null);
 
   // Sync input whenever modal opens with latest stored value
   useEffect(() => {
@@ -60,7 +92,23 @@ export function TeacherSetupModal({
         : '',
     );
     setSelectedEdition(normalizeCurriculumEdition(initialEdition));
-  }, [isOpen, initialJpPerWeek, initialEdition]);
+    setPrintCityInput(normalizePrintCity(initialPrintCity));
+    setPrintDateInput(normalizePrintDateIso(initialPrintDate));
+
+    if (initialFocusSection === 'print') {
+      window.setTimeout(() => {
+        printSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        printCityFieldRef.current?.focus();
+      }, 60);
+    }
+  }, [
+    isOpen,
+    initialJpPerWeek,
+    initialEdition,
+    initialPrintCity,
+    initialPrintDate,
+    initialFocusSection,
+  ]);
 
   // Lock background scroll & handle Escape (blocked when mandatory)
   useEffect(() => {
@@ -99,6 +147,11 @@ export function TeacherSetupModal({
   const nipTypeLabel = normalizeNipType(identitas.nip_type);
   const principalNipTypeLabel = normalizeNipType(identitas.principal_nip_type);
 
+  const previewSignatureLine = formatSignaturePlaceAndDate({
+    print_city: printCityInput,
+    print_date: printDateInput,
+  });
+
   const identityRows = [
     { label: 'Nama Lengkap', value: identitas.full_name || '-' },
     { label: nipTypeLabel, value: identitas.nip || '-', tabular: true },
@@ -122,12 +175,15 @@ export function TeacherSetupModal({
     setErrorMsg(null);
     setIsSaving(true);
     try {
-      await onSave(parsedJp, selectedEdition);
+      await onSave(parsedJp, selectedEdition, {
+        printCity: normalizePrintCity(printCityInput),
+        printDate: normalizePrintDateIso(printDateInput),
+      });
     } catch (err) {
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : 'Gagal menyimpan alokasi jam mengajar. Silakan coba kembali.',
+          : 'Gagal menyimpan pengaturan guru. Silakan coba kembali.',
       );
     } finally {
       setIsSaving(false);
@@ -358,9 +414,107 @@ export function TeacherSetupModal({
             </div>
           </div>
 
+          {/* 4. Tempat & Tanggal Cetak (Di Atas Tanda Tangan Guru) */}
+          <div
+            ref={printSectionRef}
+            data-testid="setup-print-signature-section"
+            className="rounded-2xl border border-slate-200/90 bg-slate-50/85 p-4 sm:p-5"
+          >
+            <div className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <CalendarDays className="h-4 w-4 text-indigo-700" aria-hidden="true" />
+              <span>Tempat &amp; Tanggal Cetak (Di Atas Tanda Tangan Guru)</span>
+            </div>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">
+              Otomatis dicetak di atas tanda tangan Guru Mata Pelajaran pada RPPM, CP–TP–ATP, Prota/Promes, dan Paket Asesmen.
+            </p>
+
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="setup-print-city"
+                  className="mb-1 inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+                >
+                  <MapPin className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
+                  <span>Tempat / Kota Cetak</span>
+                </label>
+                <input
+                  ref={printCityFieldRef}
+                  id="setup-print-city"
+                  data-testid="setup-input-print-city"
+                  type="text"
+                  maxLength={80}
+                  disabled={isSaving}
+                  value={printCityInput}
+                  onChange={(e) => setPrintCityInput(e.target.value)}
+                  placeholder="Contoh: Kota Pasuruan"
+                  className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-700/15 disabled:bg-slate-100"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="setup-print-date"
+                    className="text-xs font-semibold text-slate-700"
+                  >
+                    Tanggal Cetak{' '}
+                    <span className="font-normal text-slate-500">(Opsional)</span>
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid="setup-btn-print-today"
+                      disabled={isSaving}
+                      onClick={() => setPrintDateInput(getTodayIsoDate())}
+                      className="text-[11px] font-semibold text-indigo-700 transition-colors hover:text-indigo-900 hover:underline whitespace-nowrap cursor-pointer"
+                    >
+                      Hari Ini
+                    </button>
+                    {printDateInput && (
+                      <>
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <button
+                          type="button"
+                          data-testid="setup-btn-print-auto"
+                          disabled={isSaving}
+                          onClick={() => setPrintDateInput('')}
+                          className="text-[11px] font-medium text-slate-500 transition-colors hover:text-slate-800 hover:underline whitespace-nowrap cursor-pointer"
+                        >
+                          Otomatis
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+                <input
+                  id="setup-print-date"
+                  data-testid="setup-input-print-date"
+                  type="date"
+                  disabled={isSaving}
+                  value={printDateInput}
+                  onChange={(e) => setPrintDateInput(e.target.value)}
+                  className="block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm tabular-nums text-slate-900 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-700/15 disabled:bg-slate-100"
+                />
+              </div>
+            </div>
+
+            <div
+              data-testid="setup-print-preview"
+              className="mt-3 rounded-xl border border-indigo-200/80 bg-white px-3.5 py-2.5 text-xs text-slate-700"
+            >
+              <span className="text-[11px] font-medium text-slate-500">
+                Pratinjau di atas tanda tangan:
+              </span>
+              <p className="mt-0.5 text-sm font-semibold text-slate-900">
+                {previewSignatureLine}
+              </p>
+              <p className="text-[11px] text-slate-600">Guru Mata Pelajaran,</p>
+            </div>
           </div>
 
-          {/* 4. Sticky Footer: Tombol Utama SIMPAN (+ Batal bila dibuka ulang secara opsional) */}
+          </div>
+
+          {/* 5. Sticky Footer: Tombol Utama SIMPAN (+ Batal bila dibuka ulang secara opsional) */}
           <div className="shrink-0 border-t border-slate-200/90 bg-slate-50/90 px-6 py-3.5 sm:px-7">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
               {!isMandatory && onClose && (

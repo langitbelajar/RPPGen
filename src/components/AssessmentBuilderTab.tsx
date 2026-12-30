@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -44,6 +44,8 @@ import {
   findChapterRef,
   flattenChaptersForGrade,
   formatNipDisplay,
+  formatSignaturePlaceAndDate,
+  formatTodayIndonesian,
   getUniqueCurriculumSubjects,
   isEssayFormat,
   mergeAssessmentQuestions,
@@ -158,6 +160,7 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
   onNotify,
 }) => {
   const isAdminMode = mode === 'admin';
+  const baseAssessmentDateRef = useRef<string>('');
 
   // ---- Subject & Semester state (Admin free-pick vs Teacher locked) ----
   const uniqueSubjects = useMemo(
@@ -427,6 +430,13 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
           }
         : normalizeIdentitas(blueprintRes.identitas_terkunci ?? identitasTerkunci);
 
+      const rawAssessmentDate =
+        blueprintRes.metadata_asesmen?.tanggal_dibuat || formatTodayIndonesian();
+      baseAssessmentDateRef.current = rawAssessmentDate;
+      const resolvedAssessmentDate = isAdminMode
+        ? rawAssessmentDate
+        : formatSignaturePlaceAndDate(schoolProfile, rawAssessmentDate);
+
       const fullPkg: FullAssessmentPackage = {
         identitas_terkunci: resolvedIdentity,
         app_settings: {
@@ -458,6 +468,7 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
             blueprintRes.metadata_asesmen?.duration_minutes || safeDuration,
           alokasi_waktu:
             blueprintRes.metadata_asesmen?.alokasi_waktu || `${safeDuration} menit`,
+          tanggal_dibuat: resolvedAssessmentDate,
         },
         rekap_proporsi: computeAssessmentRekap(
           kisiKisi,
@@ -504,11 +515,29 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
     }
   }
 
+  const effectiveAssessmentResult = useMemo<FullAssessmentPackage | null>(() => {
+    if (!assessmentResult) return null;
+    if (isAdminMode || assessmentResult.identitas_terkunci?.is_anonymous) {
+      return assessmentResult;
+    }
+    const liveSignatureDate = formatSignaturePlaceAndDate(
+      schoolProfile,
+      baseAssessmentDateRef.current || assessmentResult.metadata_asesmen.tanggal_dibuat,
+    );
+    return {
+      ...assessmentResult,
+      metadata_asesmen: {
+        ...assessmentResult.metadata_asesmen,
+        tanggal_dibuat: liveSignatureDate,
+      },
+    };
+  }, [assessmentResult, isAdminMode, schoolProfile]);
+
   async function handleDownloadFullWord() {
-    if (!assessmentResult) return;
+    if (!effectiveAssessmentResult) return;
     setDownloadingKey('full-word');
     try {
-      const filename = await downloadFullAssessmentDocx(assessmentResult);
+      const filename = await downloadFullAssessmentDocx(effectiveAssessmentResult);
       onNotify('success', `Paket Lengkap Word (${filename}) berhasil diunduh.`);
     } catch {
       onNotify('error', 'Gagal membuat file Word Paket Lengkap.');
@@ -518,10 +547,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
   }
 
   async function handleDownloadExamOnly() {
-    if (!assessmentResult) return;
+    if (!effectiveAssessmentResult) return;
     setDownloadingKey('paper-only');
     try {
-      const filename = await downloadExamPaperOnlyDocx(assessmentResult);
+      const filename = await downloadExamPaperOnlyDocx(effectiveAssessmentResult);
       onNotify('success', `Naskah Soal Saja (${filename}) berhasil diunduh.`);
     } catch {
       onNotify('error', 'Gagal membuat file Word Naskah Soal.');
@@ -531,10 +560,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
   }
 
   function handleDownloadExcel() {
-    if (!assessmentResult) return;
+    if (!effectiveAssessmentResult) return;
     setDownloadingKey('excel');
     try {
-      const filename = downloadAssessmentExcel(assessmentResult);
+      const filename = downloadAssessmentExcel(effectiveAssessmentResult);
       onNotify('success', `Kisi-Kisi Excel (${filename}) berhasil diunduh.`);
     } catch {
       onNotify('error', 'Gagal membuat file Excel Kisi-Kisi.');
@@ -544,7 +573,7 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
   }
 
   // ---- Derived Preview Collections ----
-  const previewIsAnonymous = Boolean(assessmentResult?.identitas_terkunci?.is_anonymous);
+  const previewIsAnonymous = Boolean(effectiveAssessmentResult?.identitas_terkunci?.is_anonymous);
   const pgQuestions = useMemo(
     () =>
       (assessmentResult?.items ?? []).filter((it) => !isEssayFormat(it.bentuk_soal)),
@@ -1417,7 +1446,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
 
               <SignatureBlock
                 identitas={assessmentResult.identitas_terkunci}
-                tanggal={safeStr(assessmentResult.metadata_asesmen.tanggal_dibuat, '')}
+                tanggal={safeStr(
+                  effectiveAssessmentResult?.metadata_asesmen.tanggal_dibuat,
+                  '',
+                )}
                 testId="assessment-kisi-signature"
               />
             </div>
@@ -1734,7 +1766,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
 
               <SignatureBlock
                 identitas={assessmentResult.identitas_terkunci}
-                tanggal={safeStr(assessmentResult.metadata_asesmen.tanggal_dibuat, '')}
+                tanggal={safeStr(
+                  effectiveAssessmentResult?.metadata_asesmen.tanggal_dibuat,
+                  '',
+                )}
                 testId="assessment-key-signature"
               />
             </div>

@@ -17,7 +17,9 @@ import {
   findChapterRef,
   flattenChaptersForGrade,
   formatCpDisplayText,
+  formatIndonesianDateFromIso,
   formatNipDisplay,
+  formatSignaturePlaceAndDate,
   getCurriculumEditionLabel,
   getCurriculumEditionShortLabel,
   getDefaultJpForSubject,
@@ -30,6 +32,8 @@ import {
   normalizeCurriculumList,
   normalizeIdentitas,
   normalizeMiskonsepsiItem,
+  normalizePrintCity,
+  normalizePrintDateIso,
   normalizeSchoolProfile,
   parseChapterLines,
   parseElementBadges,
@@ -862,6 +866,82 @@ test('curriculum edition helpers normalize, label, filter by edition with fallba
   assert.equal(merged.default_jp_per_week, 5);
   assert.equal(merged.onboarding_confirmed, true);
 });
+
+test('print place & date helpers format Indonesian signature line accurately without timezone shift', () => {
+  assert.equal(normalizePrintCity('  Kota Pasuruan,  '), 'Kota Pasuruan');
+  assert.equal(normalizePrintCity('Kabupaten   Malang,,'), 'Kabupaten Malang');
+  assert.equal(normalizePrintCity(undefined), '');
+
+  assert.equal(normalizePrintDateIso('2027-01-02'), '2027-01-02');
+  assert.equal(normalizePrintDateIso('2028-02-29'), '2028-02-29'); // leap year valid
+  assert.equal(normalizePrintDateIso('2027-02-29'), ''); // non-leap year invalid
+  assert.equal(normalizePrintDateIso('02/01/2027'), '');
+
+  assert.equal(formatIndonesianDateFromIso('2027-01-02'), '2 Januari 2027');
+  assert.equal(formatIndonesianDateFromIso('2026-08-17'), '17 Agustus 2026');
+  assert.equal(formatIndonesianDateFromIso('2026-12-30'), '30 Desember 2026');
+
+  // City + custom date (exact user example)
+  assert.equal(
+    formatSignaturePlaceAndDate({ print_city: 'Kota Pasuruan', print_date: '2027-01-02' }),
+    'Kota Pasuruan, 2 Januari 2027',
+  );
+
+  // City + blank date -> combines with fallback date and prevents duplicated city prefix
+  assert.equal(
+    formatSignaturePlaceAndDate({ print_city: 'Kota Pasuruan', print_date: '' }, '15 Juli 2026'),
+    'Kota Pasuruan, 15 Juli 2026',
+  );
+  assert.equal(
+    formatSignaturePlaceAndDate(
+      { print_city: 'Kota Pasuruan', print_date: '' },
+      'Surabaya, 15 Juli 2026',
+    ),
+    'Kota Pasuruan, 15 Juli 2026',
+  );
+
+  // Blank city + custom date
+  assert.equal(
+    formatSignaturePlaceAndDate({ print_city: '', print_date: '2027-01-02' }),
+    '2 Januari 2027',
+  );
+
+  // Both blank -> fallbackDate or fixed now date
+  assert.equal(formatSignaturePlaceAndDate({}, '14 Juli 2026'), '14 Juli 2026');
+  assert.equal(
+    formatSignaturePlaceAndDate({}, '', new Date(2027, 0, 2)),
+    '2 Januari 2027',
+  );
+});
+
+test('SchoolProfile preserves and clears print_city and print_date across merges', () => {
+  const saved = normalizeSchoolProfile({
+    ...DEFAULT_SCHOOL_PROFILE,
+    print_city: 'Kota Pasuruan, ',
+    print_date: '2027-01-02',
+    default_jp_per_week: 5,
+  });
+  assert.equal(saved.print_city, 'Kota Pasuruan');
+  assert.equal(saved.print_date, '2027-01-02');
+
+  // Unrelated patch preserves print_city & print_date
+  const afterEditionChange = mergeSchoolProfilePreservingMeta(saved, {
+    curriculum_edition: 'cp_lama',
+  });
+  assert.equal(afterEditionChange.print_city, 'Kota Pasuruan');
+  assert.equal(afterEditionChange.print_date, '2027-01-02');
+  assert.equal(afterEditionChange.curriculum_edition, 'cp_lama');
+
+  // Explicit empty string clears print_city & print_date cleanly
+  const cleared = mergeSchoolProfilePreservingMeta(afterEditionChange, {
+    print_city: '',
+    print_date: '',
+  });
+  assert.equal(cleared.print_city, undefined);
+  assert.equal(cleared.print_date, undefined);
+  assert.equal(cleared.default_jp_per_week, 5);
+});
+
 
 
 

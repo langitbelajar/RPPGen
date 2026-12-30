@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   AlertCircle,
   CalendarRange,
@@ -17,6 +17,8 @@ import {
 } from '../services/api';
 import {
   extractAnnualGradeRef,
+  formatSignaturePlaceAndDate,
+  formatTodayIndonesian,
   getSavedJpPerWeek,
   mergeSchoolProfilePreservingMeta,
   normalizeAppSettings,
@@ -71,6 +73,7 @@ export function AnnualPlanTab({
   const [syncedNotice, setSyncedNotice] = useState<string | null>(null);
 
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const baseAnnualDateRef = useRef<string>('');
 
   // Sync jpPerWeek automatically whenever teacher updates default_jp_per_week from setup modal/header
   useEffect(() => {
@@ -113,11 +116,7 @@ export function AnnualPlanTab({
     setAutoWordFilename(null);
     setSyncedNotice(null);
 
-    const formattedToday = new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date());
+    const formattedToday = formatTodayIndonesian();
 
     try {
       const res = await generateAnnualPlan(session.session_token, {
@@ -128,6 +127,13 @@ export function AnnualPlanTab({
         extra_note: calendarNote.trim(),
         curriculum_edition: curriculumEdition,
       });
+
+      const rawAnnualDate = res.metadata_tahunan?.tanggal_dibuat || formattedToday;
+      baseAnnualDateRef.current = rawAnnualDate;
+      const resolvedSignatureDate = formatSignaturePlaceAndDate(
+        session.school_profile,
+        rawAnnualDate,
+      );
 
       const enriched: GenerateAnnualPlanResponse = {
         ...res,
@@ -152,7 +158,7 @@ export function AnnualPlanTab({
           total_jp_ganjil: res.metadata_tahunan?.total_jp_ganjil ?? calcJpGanjil,
           total_jp_genap: res.metadata_tahunan?.total_jp_genap ?? calcJpGenap,
           total_jp_tahun: res.metadata_tahunan?.total_jp_tahun ?? calcJpTotal,
-          tanggal_dibuat: res.metadata_tahunan?.tanggal_dibuat || formattedToday,
+          tanggal_dibuat: resolvedSignatureDate,
         },
         dokumen: res.dokumen ?? {},
         audit_warnings: Array.isArray(res.audit_warnings) ? res.audit_warnings : [],
@@ -241,6 +247,21 @@ export function AnnualPlanTab({
       setIsGenerating(false);
     }
   }
+
+  const effectiveAnnualResult = useMemo<GenerateAnnualPlanResponse | null>(() => {
+    if (!annualResult) return null;
+    const liveSignatureDate = formatSignaturePlaceAndDate(
+      session.school_profile,
+      baseAnnualDateRef.current || annualResult.metadata_tahunan.tanggal_dibuat,
+    );
+    return {
+      ...annualResult,
+      metadata_tahunan: {
+        ...annualResult.metadata_tahunan,
+        tanggal_dibuat: liveSignatureDate,
+      },
+    };
+  }, [annualResult, session.school_profile]);
 
   return (
     <div className="animate-fade-in">
@@ -575,9 +596,9 @@ export function AnnualPlanTab({
       {/* ================================================================= */}
       {/* AREA PRATINJAU HASIL & EKSPOR (3 SUB-TAB)                         */}
       {/* ================================================================= */}
-      {annualResult && (
+      {effectiveAnnualResult && (
         <AnnualPlanPreview
-          annualResult={annualResult}
+          annualResult={effectiveAnnualResult}
           autoWordFilename={autoWordFilename}
           syncedNotice={syncedNotice}
           fallbackJpPerWeek={safeJpPerWeek}

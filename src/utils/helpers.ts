@@ -243,6 +243,107 @@ export function filterCurriculumByEdition(
   return exact.length > 0 ? exact : scoped;
 }
 
+export const INDONESIAN_MONTH_NAMES: readonly string[] = [
+  'Januari',
+  'Februari',
+  'Maret',
+  'April',
+  'Mei',
+  'Juni',
+  'Juli',
+  'Agustus',
+  'September',
+  'Oktober',
+  'November',
+  'Desember',
+];
+
+export function normalizePrintCity(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .trim()
+    .replace(/,+\s*$/, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+    .slice(0, 80);
+}
+
+export function normalizePrintDateIso(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (!match) return '';
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1900 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+    return '';
+  }
+  const probe = new Date(Date.UTC(year, month - 1, day));
+  if (
+    probe.getUTCFullYear() !== year ||
+    probe.getUTCMonth() !== month - 1 ||
+    probe.getUTCDate() !== day
+  ) {
+    return '';
+  }
+  return trimmed;
+}
+
+export function getTodayIsoDate(now: Date = new Date()): string {
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function formatIndonesianDateFromIso(isoDate: string): string {
+  const normalized = normalizePrintDateIso(isoDate);
+  if (!normalized) return '';
+  const [yearStr, monthStr, dayStr] = normalized.split('-');
+  const monthIdx = Number(monthStr) - 1;
+  const day = Number(dayStr);
+  const monthName = INDONESIAN_MONTH_NAMES[monthIdx];
+  if (!monthName) return '';
+  return `${day} ${monthName} ${yearStr}`;
+}
+
+export function formatTodayIndonesian(now: Date = new Date()): string {
+  return formatIndonesianDateFromIso(getTodayIsoDate(now));
+}
+
+export function formatSignaturePlaceAndDate(
+  profile?: Pick<SchoolProfile, 'print_city' | 'print_date'> | null,
+  fallbackDate?: string,
+  now: Date = new Date(),
+): string {
+  const city = normalizePrintCity(profile?.print_city);
+  const customDateFormatted = formatIndonesianDateFromIso(
+    normalizePrintDateIso(profile?.print_date),
+  );
+
+  if (customDateFormatted) {
+    return city ? `${city}, ${customDateFormatted}` : customDateFormatted;
+  }
+
+  const trimmedFallback = typeof fallbackDate === 'string' ? fallbackDate.trim() : '';
+  if (city) {
+    let datePart = trimmedFallback;
+    if (datePart.includes(',')) {
+      const afterComma = datePart.slice(datePart.indexOf(',') + 1).trim();
+      if (/\d/.test(afterComma)) {
+        datePart = afterComma;
+      }
+    }
+    if (!datePart) {
+      datePart = formatTodayIndonesian(now);
+    }
+    return `${city}, ${datePart}`;
+  }
+
+  return trimmedFallback || formatTodayIndonesian(now);
+}
+
 export function normalizeSchoolProfile(raw?: Partial<SchoolProfile> | null): SchoolProfile {
   const refs = normalizeAnnualPlanRefs(raw?.annual_plan_refs);
   const rawDefaultJp = Number(raw?.default_jp_per_week);
@@ -252,6 +353,8 @@ export function normalizeSchoolProfile(raw?: Partial<SchoolProfile> | null): Sch
   const hasEdition =
     typeof raw?.curriculum_edition === 'string' &&
     (raw.curriculum_edition === 'cp_baru' || raw.curriculum_edition === 'cp_lama');
+  const printCity = normalizePrintCity(raw?.print_city);
+  const printDate = normalizePrintDateIso(raw?.print_date);
 
   return {
     environment: {
@@ -289,6 +392,8 @@ export function normalizeSchoolProfile(raw?: Partial<SchoolProfile> | null): Sch
     ...(hasValidDefaultJp ? { default_jp_per_week: Math.round(rawDefaultJp) } : {}),
     ...(onboardingConfirmed ? { onboarding_confirmed: true } : {}),
     ...(hasEdition ? { curriculum_edition: raw.curriculum_edition } : {}),
+    ...(printCity ? { print_city: printCity } : {}),
+    ...(printDate ? { print_date: printDate } : {}),
   };
 }
 
@@ -327,6 +432,10 @@ export function mergeSchoolProfilePreservingMeta(
     patch.curriculum_edition !== undefined
       ? patch.curriculum_edition
       : base.curriculum_edition;
+  const mergedPrintCity =
+    patch.print_city !== undefined ? patch.print_city : base.print_city;
+  const mergedPrintDate =
+    patch.print_date !== undefined ? patch.print_date : base.print_date;
 
   return normalizeSchoolProfile({
     ...base,
@@ -338,6 +447,8 @@ export function mergeSchoolProfilePreservingMeta(
     ...(mergedDefaultJp !== undefined ? { default_jp_per_week: mergedDefaultJp } : {}),
     ...(mergedOnboarding !== undefined ? { onboarding_confirmed: mergedOnboarding } : {}),
     ...(mergedEdition !== undefined ? { curriculum_edition: mergedEdition } : {}),
+    ...(mergedPrintCity !== undefined ? { print_city: mergedPrintCity } : {}),
+    ...(mergedPrintDate !== undefined ? { print_date: mergedPrintDate } : {}),
   });
 }
 

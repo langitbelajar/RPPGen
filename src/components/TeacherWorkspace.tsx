@@ -16,6 +16,7 @@ import {
   Loader2,
   Lock,
   LogOut,
+  MapPin,
   Minus,
   Pencil,
   Plus,
@@ -52,6 +53,8 @@ import {
   findChapterRef,
   flattenChaptersForGrade,
   formatNipDisplay,
+  formatSignaturePlaceAndDate,
+  formatTodayIndonesian,
   getCurriculumEditionLabel,
   getDominantVibeLabel,
   getSavedJpPerWeek,
@@ -80,7 +83,10 @@ import { extractRelevantCpForChapter } from '../utils/cpClauseFilter';
 import { CpPreviewBox } from './CpPreviewBox';
 import { SchoolProfileTab } from './SchoolProfileTab';
 import { MeetingResultPreview } from './MeetingResultPreview';
-import { TeacherSetupModal } from './TeacherSetupModal';
+import {
+  TeacherSetupModal,
+  type TeacherPrintSettingsInput,
+} from './TeacherSetupModal';
 import workspaceBannerBg from '../assets/images/langit_belajar_workspace_banner_1798043672151.jpg';
 
 interface TeacherWorkspaceProps {
@@ -109,8 +115,13 @@ export function TeacherWorkspace({
   const jpPerWeek = Math.max(1, savedJpPerWeek);
   const maxTargetBabJp = Math.max(60, jpPerWeek * 12);
   const [isSetupModalManualOpen, setIsSetupModalManualOpen] = useState(false);
+  const [setupModalFocus, setSetupModalFocus] = useState<'jp' | 'print'>('jp');
   const [isSwitchingEdition, setIsSwitchingEdition] = useState(false);
   const showSetupModal = isOnboardingRequired || isSetupModalManualOpen;
+  const signaturePlaceDateDisplay = formatSignaturePlaceAndDate(session.school_profile);
+  const hasCustomPrintSettings = Boolean(
+    session.school_profile.print_city || session.school_profile.print_date,
+  );
 
   const [activeTab, setActiveTab] = useState<TeacherTab>('generate');
 
@@ -150,6 +161,7 @@ export function TeacherWorkspace({
     string | null
   >(null);
   const previewRef = useRef<HTMLDivElement | null>(null);
+  const baseRppmDateRef = useRef<string>('');
   const lastAppliedRefSignature = useRef<string>('');
 
   useEffect(() => {
@@ -484,19 +496,28 @@ export function TeacherWorkspace({
   async function handleSaveOnboardingJp(
     nextJpPerWeek: number,
     selectedEdition: CurriculumEdition,
+    printSettings: TeacherPrintSettingsInput,
   ) {
     const updatedProfile = mergeSchoolProfilePreservingMeta(session.school_profile, {
       default_jp_per_week: nextJpPerWeek,
       onboarding_confirmed: true,
       curriculum_edition: selectedEdition,
+      print_city: printSettings.printCity,
+      print_date: printSettings.printDate,
     });
     try {
       const res = await saveSchoolProfile(session.session_token, updatedProfile);
       const saved = mergeSchoolProfilePreservingMeta(
-        updatedProfile,
-        res.school_profile ? normalizeSchoolProfile(res.school_profile) : {},
+        mergeSchoolProfilePreservingMeta(
+          updatedProfile,
+          res.school_profile ? normalizeSchoolProfile(res.school_profile) : {},
+        ),
+        {
+          curriculum_edition: selectedEdition,
+          print_city: printSettings.printCity,
+          print_date: printSettings.printDate,
+        },
       );
-      saved.curriculum_edition = selectedEdition;
 
       // Refresh curriculum list for the chosen edition
       let refreshedCurriculum = session.curriculum;
@@ -525,9 +546,10 @@ export function TeacherWorkspace({
         app_settings: refreshedSettings,
       }));
       setIsSetupModalManualOpen(false);
+      const savedSignatureLine = formatSignaturePlaceAndDate(saved);
       onNotify(
         'success',
-        `Pengaturan ${nextJpPerWeek} JP/minggu & edisi ${getCurriculumEditionLabel(selectedEdition)} berhasil disimpan dan disinkronkan.`,
+        `Pengaturan ${nextJpPerWeek} JP/minggu, edisi ${getCurriculumEditionLabel(selectedEdition)}, dan tanda tangan (${savedSignatureLine}) berhasil disimpan.`,
       );
     } catch (err) {
       if (err instanceof SessionExpiredError) {
@@ -546,14 +568,23 @@ export function TeacherWorkspace({
     try {
       const res = await saveSchoolProfile(session.session_token, payloadToSave);
       const saved = mergeSchoolProfilePreservingMeta(
-        payloadToSave,
-        res.school_profile ? normalizeSchoolProfile(res.school_profile) : {},
+        mergeSchoolProfilePreservingMeta(
+          payloadToSave,
+          res.school_profile ? normalizeSchoolProfile(res.school_profile) : {},
+        ),
+        {
+          print_city: profile.print_city ?? '',
+          print_date: profile.print_date ?? '',
+        },
       );
       onUpdateSession((prev) => ({
         ...prev,
         school_profile: saved,
       }));
-      onNotify('success', 'Kondisi sarana & lingkungan belajar berhasil disimpan.');
+      onNotify(
+        'success',
+        'Kondisi sarana, lingkungan belajar, serta tempat & tanggal cetak berhasil disimpan.',
+      );
     } catch (err) {
       if (err instanceof SessionExpiredError) {
         onForceLogout(err.message);
@@ -636,11 +667,7 @@ export function TeacherWorkspace({
       clampJp(Number(jpPerMeeting[idx]) || 2),
     );
     const totalJpPlanned = sumJpPerMeeting(normalizedJpList);
-    const formattedToday = new Intl.DateTimeFormat('id-ID', {
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-    }).format(new Date());
+    const formattedToday = formatTodayIndonesian();
 
     // Combine manual topic focus with ATP TP list when checkbox is checked
     const baseNote = topicFocus.trim();
@@ -698,6 +725,13 @@ export function TeacherWorkspace({
         )
         .join(', ');
 
+      const rawBaseDate = headerRes.metadata_bab?.tanggal_dibuat || formattedToday;
+      baseRppmDateRef.current = rawBaseDate;
+      const resolvedSignatureDate = formatSignaturePlaceAndDate(
+        session.school_profile,
+        rawBaseDate,
+      );
+
       const enrichedHeader: GenerateRppmHeaderResponse = {
         ...headerRes,
         identitas_terkunci: normalizeIdentitas(
@@ -735,8 +769,7 @@ export function TeacherWorkspace({
             headerRes.metadata_bab?.tahun_ajaran || session.app_settings.academic_year,
           semester:
             headerRes.metadata_bab?.semester || session.app_settings.active_semester,
-          tanggal_dibuat:
-            headerRes.metadata_bab?.tanggal_dibuat || formattedToday,
+          tanggal_dibuat: resolvedSignatureDate,
         },
         kerangka_bab: headerRes.kerangka_bab ?? {},
         audit_warnings: Array.isArray(headerRes.audit_warnings)
@@ -795,10 +828,10 @@ export function TeacherWorkspace({
             alokasi_waktu:
               res.metadata_sesi?.alokasi_waktu ||
               `${currentJP} JP (${currentMinutes} menit)`,
-            tanggal_dibuat:
-              res.metadata_sesi?.tanggal_dibuat ||
-              enrichedHeader.metadata_bab.tanggal_dibuat ||
-              formattedToday,
+            tanggal_dibuat: formatSignaturePlaceAndDate(
+              session.school_profile,
+              res.metadata_sesi?.tanggal_dibuat || rawBaseDate,
+            ),
             tahun_ajaran:
               res.metadata_sesi?.tahun_ajaran || session.app_settings.academic_year,
             semester:
@@ -887,6 +920,33 @@ export function TeacherWorkspace({
   const progressPct =
     totalStages > 0 ? Math.round((completedWeight / totalStages) * 100) : 0;
 
+  // Live-synced signature place & date so changing print settings immediately updates preview & exports
+  const liveRppmSignatureDate = formatSignaturePlaceAndDate(
+    session.school_profile,
+    baseRppmDateRef.current || rppmHeader?.metadata_bab?.tanggal_dibuat,
+  );
+  const effectiveRppmHeader = useMemo<GenerateRppmHeaderResponse | null>(() => {
+    if (!rppmHeader) return null;
+    return {
+      ...rppmHeader,
+      metadata_bab: {
+        ...rppmHeader.metadata_bab,
+        tanggal_dibuat: liveRppmSignatureDate,
+      },
+    };
+  }, [rppmHeader, liveRppmSignatureDate]);
+
+  const effectiveGeneratedMeetings = useMemo<GeneratedMeetingResponse[]>(() => {
+    if (generatedMeetings.length === 0) return generatedMeetings;
+    return generatedMeetings.map((m) => ({
+      ...m,
+      metadata_sesi: {
+        ...m.metadata_sesi,
+        tanggal_dibuat: liveRppmSignatureDate,
+      },
+    }));
+  }, [generatedMeetings, liveRppmSignatureDate]);
+
   return (
     <div className="flex min-h-screen flex-col text-slate-900">
       {/* Frosted Glass Header Guru */}
@@ -916,7 +976,10 @@ export function TeacherWorkspace({
               <button
                 type="button"
                 data-testid="btn-edit-jp-per-week"
-                onClick={() => setIsSetupModalManualOpen(true)}
+                onClick={() => {
+                  setSetupModalFocus('jp');
+                  setIsSetupModalManualOpen(true);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/90 px-3 py-1.5 text-xs font-semibold tabular-nums text-indigo-900 transition-colors hover:border-indigo-300 hover:bg-indigo-100 whitespace-nowrap"
               >
                 <Clock className="h-3.5 w-3.5 text-indigo-700" aria-hidden="true" />
@@ -1005,12 +1068,31 @@ export function TeacherWorkspace({
                 </div>
               </div>
 
-              <div
-                data-testid="teacher-locked-period"
-                className="shrink-0 rounded-xl border border-white/20 bg-white/12 px-3.5 py-2 text-xs font-semibold tabular-nums text-white backdrop-blur-md"
-              >
-                Tahun Ajaran {session.app_settings.academic_year} • Semester{' '}
-                {session.app_settings.active_semester}
+              <div className="flex shrink-0 flex-col items-start gap-1.5 sm:items-end">
+                <div
+                  data-testid="teacher-locked-period"
+                  className="rounded-xl border border-white/20 bg-white/12 px-3.5 py-1.5 text-xs font-semibold tabular-nums text-white backdrop-blur-md"
+                >
+                  Tahun Ajaran {session.app_settings.academic_year} • Semester{' '}
+                  {session.app_settings.active_semester}
+                </div>
+                <button
+                  type="button"
+                  data-testid="btn-edit-print-signature"
+                  onClick={() => {
+                    setSetupModalFocus('print');
+                    setIsSetupModalManualOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300/35 bg-white/10 px-3 py-1.5 text-xs font-medium text-indigo-50 backdrop-blur-md transition-colors hover:border-emerald-300/65 hover:bg-white/18 cursor-pointer"
+                >
+                  <MapPin className="h-3.5 w-3.5 shrink-0 text-emerald-300" aria-hidden="true" />
+                  <span className="truncate max-w-[260px] sm:max-w-[320px]">
+                    {hasCustomPrintSettings
+                      ? `Tanda Tangan: ${signaturePlaceDateDisplay}`
+                      : `Atur Tempat & Tgl Cetak (${signaturePlaceDateDisplay})`}
+                  </span>
+                  <Pencil className="h-3 w-3 shrink-0 text-indigo-200" aria-hidden="true" />
+                </button>
               </div>
             </div>
           </div>
@@ -1896,8 +1978,8 @@ export function TeacherWorkspace({
                 {/* 1-Bab Utuh Result Preview */}
                 <div ref={previewRef} className="scroll-mt-4">
                   <MeetingResultPreview
-                    rppmHeader={rppmHeader}
-                    meetings={generatedMeetings}
+                    rppmHeader={effectiveRppmHeader}
+                    meetings={effectiveGeneratedMeetings}
                     autoDownloadedFilename={autoDownloadedFilename}
                     onNotify={onNotify}
                   />
@@ -1970,6 +2052,9 @@ export function TeacherWorkspace({
         identitas={session.identitas_terkunci}
         initialJpPerWeek={session.school_profile.default_jp_per_week}
         initialEdition={curriculumEdition}
+        initialPrintCity={session.school_profile.print_city}
+        initialPrintDate={session.school_profile.print_date}
+        initialFocusSection={setupModalFocus}
         onSave={handleSaveOnboardingJp}
         onClose={
           isOnboardingRequired

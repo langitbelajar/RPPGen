@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import {
+  CalendarDays,
   Check,
   Clock,
   Loader2,
@@ -17,8 +18,12 @@ import {
   QUICK_CONTEXT_TAGS,
   REGION_TYPE_OPTIONS,
   formatContextTagLabel,
+  formatSignaturePlaceAndDate,
+  getTodayIsoDate,
   mergeSchoolProfilePreservingMeta,
   normalizeCustomTag,
+  normalizePrintCity,
+  normalizePrintDateIso,
 } from '../utils/helpers';
 
 interface SchoolProfileTabProps {
@@ -93,6 +98,8 @@ export function SchoolProfileTab({ profile, onSave }: SchoolProfileTabProps) {
           school_culture: {
             jp_duration_minutes: Math.round(jpDuration),
           },
+          print_city: normalizePrintCity(formState.print_city),
+          print_date: normalizePrintDateIso(formState.print_date),
         }),
       );
     } catch (err) {
@@ -462,6 +469,120 @@ export function SchoolProfileTab({ profile, onSave }: SchoolProfileTabProps) {
             className="w-28 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm font-semibold tabular-nums text-slate-900 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-700/15"
           />
           <span className="text-sm text-slate-500">menit per JP</span>
+        </div>
+      </section>
+
+      {/* Bagian 4: Tempat & Tanggal Cetak Dokumen (Di Atas Tanda Tangan Guru) */}
+      <section
+        data-testid="school-print-signature-section"
+        className="glass-panel rounded-2xl p-5 sm:p-7"
+      >
+        <div className="mb-5 flex items-center gap-2.5">
+          <CalendarDays className="h-5 w-5 text-indigo-800" aria-hidden="true" />
+          <div>
+            <h2 className="text-base font-semibold text-slate-900">
+              Tempat &amp; Tanggal Cetak (Di Atas Tanda Tangan Guru)
+            </h2>
+            <p className="text-xs text-slate-500">
+              Otomatis tampil di atas kolom tanda tangan Guru Mata Pelajaran pada RPPM, CP–TP–ATP, Prota/Promes, dan Paket Asesmen (pratinjau, Word, &amp; Excel).
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="school-print-city"
+              className="mb-1.5 block text-sm font-medium text-slate-800"
+            >
+              Tempat / Kota Cetak
+            </label>
+            <input
+              id="school-print-city"
+              data-testid="school-input-print-city"
+              type="text"
+              maxLength={80}
+              value={formState.print_city ?? ''}
+              onChange={(e) =>
+                setFormState((prev) => ({
+                  ...prev,
+                  print_city: e.target.value,
+                }))
+              }
+              placeholder="Contoh: Kota Pasuruan"
+              className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-700/15"
+            />
+          </div>
+
+          <div>
+            <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+              <label
+                htmlFor="school-print-date"
+                className="text-sm font-medium text-slate-800"
+              >
+                Tanggal Cetak{' '}
+                <span className="text-xs font-normal text-slate-500">(Kosongkan = otomatis hari ini)</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormState((prev) => ({
+                      ...prev,
+                      print_date: getTodayIsoDate(),
+                    }))
+                  }
+                  className="text-xs font-semibold text-indigo-700 transition-colors hover:text-indigo-900 hover:underline whitespace-nowrap cursor-pointer"
+                >
+                  Hari Ini
+                </button>
+                {formState.print_date && (
+                  <>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setFormState((prev) => ({
+                          ...prev,
+                          print_date: '',
+                        }))
+                      }
+                      className="text-xs font-medium text-slate-500 transition-colors hover:text-slate-800 hover:underline whitespace-nowrap cursor-pointer"
+                    >
+                      Otomatis
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+            <input
+              id="school-print-date"
+              data-testid="school-input-print-date"
+              type="date"
+              value={formState.print_date ?? ''}
+              onChange={(e) =>
+                setFormState((prev) => ({
+                  ...prev,
+                  print_date: e.target.value,
+                }))
+              }
+              className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm tabular-nums text-slate-900 focus:border-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-700/15"
+            />
+          </div>
+        </div>
+
+        <div
+          data-testid="school-print-preview"
+          className="mt-4 rounded-xl border border-indigo-200/80 bg-indigo-50/50 px-4 py-3 text-xs text-slate-700"
+        >
+          <p className="font-medium text-slate-500">Pratinjau di atas tanda tangan:</p>
+          <p className="mt-1 text-sm font-semibold text-slate-900">
+            {formatSignaturePlaceAndDate({
+              print_city: formState.print_city,
+              print_date: formState.print_date,
+            })}
+          </p>
+          <p className="text-xs text-slate-700">Guru Mata Pelajaran,</p>
         </div>
       </section>
 

@@ -73,6 +73,8 @@ export interface SchoolProfile {
   default_jp_per_week?: number;
   onboarding_confirmed?: boolean;
   curriculum_edition?: CurriculumEdition;
+  print_city?: string;
+  print_date?: string;
 }
 
 export type DominantVibe =
