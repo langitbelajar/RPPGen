@@ -1,0 +1,6 @@
+{
+  "name": "Studio Perangkat Ajar SMP (Fase D)",
+  "description": "Aplikasi penyusunan perangkat pembelajaran mendalam siap cetak (.docx) khusus guru SMP Fase D di Indonesia, terintegrasi profil sekolah dan karakter murid.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
