@@ -36,54 +36,28 @@ import {
   toStringList,
 } from './helpers';
 
-const FONT_NAME = 'Calibri';
-const BODY_SIZE = 20; // 10pt in half-points
-const SMALL_SIZE = 18; // 9pt
-const MATRIX_SIZE = 16; // 8pt for 28-col Promes matrix
-const TITLE_SIZE = 26; // 13pt
-const SUBTITLE_SIZE = 20; // 10pt
-
-const NAVY_HEX = '1E3A8A';
-const NAVY_SUB_HEX = 'DBEAFE';
-const INDIGO_CELL_HEX = 'E0E7FF';
-const EMERALD_SUB_HEX = 'ECFDF5';
-const SLATE_HEADER_HEX = 'F1F5F9';
-const BORDER_HEX = 'CBD5E1';
-const TEXT_DARK = '0F172A';
-const TEXT_MUTED = '475569';
+import {
+  DOCX_CELL_MARGINS,
+  DOCX_DEFAULT_STYLES,
+  DOCX_FONT,
+  DOCX_NO_BORDERS,
+  DOCX_SIZE_BODY,
+  DOCX_SIZE_TITLE,
+  DOCX_SPACING,
+  DOCX_TABLE_NO_BORDERS,
+  DOCX_TEXT_BLACK,
+  DOCX_TEXT_MUTED,
+  getDocThemePalette,
+  makeSpacerParagraph,
+  makeThemedBorders,
+  type DocThemeColor,
+  type DocThemePalette,
+} from './docxStyleConfig';
 
 // A4 Landscape in twips (297mm x 210mm) & 1.5 cm margin (~850 twips)
 const A4_LANDSCAPE_WIDTH_TWIPS = 16838;
 const A4_LANDSCAPE_HEIGHT_TWIPS = 11906;
 const MARGIN_15MM_TWIPS = 850;
-
-const THIN_BORDERS = {
-  top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-} as const;
-
-const NO_BORDERS = {
-  top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-} as const;
-
-const CELL_MARGINS = {
-  top: 65,
-  bottom: 65,
-  left: 90,
-  right: 90,
-} as const;
-
-const MATRIX_CELL_MARGINS = {
-  top: 50,
-  bottom: 50,
-  left: 35,
-  right: 35,
-} as const;
 
 function safeText(value: unknown, fallback = '-'): string {
   const cleaned = stripLatexDollar(value, '');
@@ -580,24 +554,24 @@ function bodyRun(
 ): TextRun {
   return new TextRun({
     text,
-    font: FONT_NAME,
-    size: options?.size ?? BODY_SIZE,
+    font: DOCX_FONT,
+    size: options?.size ?? DOCX_SIZE_BODY,
     bold: options?.bold ?? false,
     italics: options?.italics ?? false,
     underline: options?.underline ? { type: UnderlineType.SINGLE } : undefined,
-    color: options?.color ?? TEXT_DARK,
+    color: options?.color ?? DOCX_TEXT_BLACK,
   });
 }
 
 function makeCell(
   children: Paragraph[],
+  theme: DocThemePalette,
   options?: {
     widthPct?: number;
     shading?: string;
     borderless?: boolean;
     columnSpan?: number;
     rowSpan?: number;
-    compact?: boolean;
   },
 ): TableCell {
   return new TableCell({
@@ -611,8 +585,8 @@ function makeCell(
     shading: options?.shading
       ? { type: ShadingType.CLEAR, color: 'auto', fill: options.shading }
       : undefined,
-    borders: options?.borderless ? NO_BORDERS : THIN_BORDERS,
-    margins: options?.compact ? MATRIX_CELL_MARGINS : CELL_MARGINS,
+    borders: options?.borderless ? DOCX_NO_BORDERS : makeThemedBorders(theme),
+    margins: DOCX_CELL_MARGINS,
     children,
   });
 }
@@ -621,39 +595,42 @@ function makeSectionHeader(
   title: string,
   subtitle: string,
   pageBreakBefore: boolean,
+  theme: DocThemePalette,
 ): Paragraph[] {
   return [
     new Paragraph({
       pageBreakBefore,
       alignment: AlignmentType.CENTER,
-      spacing: { after: 50 },
+      spacing: { ...DOCX_SPACING },
       children: [
         bodyRun(title, {
           bold: true,
-          size: TITLE_SIZE,
-          color: NAVY_HEX,
+          size: DOCX_SIZE_TITLE,
+          color: theme.primary,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 140 },
+      spacing: { ...DOCX_SPACING },
       border: {
-        bottom: { style: BorderStyle.DOUBLE, size: 8, color: NAVY_HEX },
+        bottom: { style: BorderStyle.DOUBLE, size: 8, color: theme.primary },
       },
       children: [
         bodyRun(subtitle, {
           bold: true,
-          size: SUBTITLE_SIZE,
-          color: TEXT_DARK,
+          size: DOCX_SIZE_BODY,
+          color: DOCX_TEXT_BLACK,
         }),
       ],
     }),
+    makeSpacerParagraph(),
   ];
 }
 
 function makeCompactIdentityTable(
   data: GenerateAnnualPlanResponse,
+  theme: DocThemePalette,
   extraRow?: [string, string],
 ): Table {
   const id = data.identitas_terkunci;
@@ -708,19 +685,23 @@ function makeCompactIdentityTable(
         new TableRow({
           children: [
             makeCell(
-              [new Paragraph({ children: [bodyRun(l1, { bold: true, size: SMALL_SIZE })] })],
-              { widthPct: 16, shading: SLATE_HEADER_HEX },
+              [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(l1, { bold: true })] })],
+              theme,
+              { widthPct: 16, shading: theme.tint },
             ),
             makeCell(
-              [new Paragraph({ children: [bodyRun(v1, { size: SMALL_SIZE })] })],
+              [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(v1)] })],
+              theme,
               { widthPct: 34 },
             ),
             makeCell(
-              [new Paragraph({ children: [bodyRun(l2, { bold: true, size: SMALL_SIZE })] })],
-              { widthPct: 16, shading: SLATE_HEADER_HEX },
+              [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(l2, { bold: true })] })],
+              theme,
+              { widthPct: 16, shading: theme.tint },
             ),
             makeCell(
-              [new Paragraph({ children: [bodyRun(v2, { size: SMALL_SIZE })] })],
+              [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(v2)] })],
+              theme,
               { widthPct: 34 },
             ),
           ],
@@ -729,7 +710,10 @@ function makeCompactIdentityTable(
   });
 }
 
-function makeBorderlessSignatureBlock(data: GenerateAnnualPlanResponse): FileChild[] {
+function makeBorderlessSignatureBlock(
+  data: GenerateAnnualPlanResponse,
+  theme: DocThemePalette,
+): FileChild[] {
   if (isAnnualAnonymous(data)) return [];
   const id = data.identitas_terkunci;
   const meta = data.metadata_tahunan;
@@ -737,57 +721,66 @@ function makeBorderlessSignatureBlock(data: GenerateAnnualPlanResponse): FileChi
   const principalNip = formatNipDisplay(id?.principal_nip_type, id?.principal_nip);
 
   return [
-    new Paragraph({ spacing: { before: 180 }, children: [] }),
+    makeSpacerParagraph(),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
+      borders: DOCX_TABLE_NO_BORDERS,
       rows: [
         new TableRow({
           cantSplit: true,
           children: [
             makeCell(
               [
-                new Paragraph({ children: [bodyRun('Mengetahui,', { size: SMALL_SIZE })] }),
+                new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('Mengetahui,')] }),
+                new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('Kepala Sekolah,')] }),
+                makeSpacerParagraph(),
+                makeSpacerParagraph(),
+                makeSpacerParagraph(),
                 new Paragraph({
-                  spacing: { after: 680 },
-                  children: [bodyRun('Kepala Sekolah,', { size: SMALL_SIZE })],
-                }),
-                new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun(safeText(id?.principal_name), {
                       bold: true,
                       underline: true,
-                      size: SMALL_SIZE,
                     }),
                   ],
                 }),
                 new Paragraph({
-                  children: [bodyRun(principalNip, { size: SMALL_SIZE, color: TEXT_MUTED })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun(principalNip, { color: DOCX_TEXT_MUTED })],
                 }),
               ],
+              theme,
               { widthPct: 50, borderless: true },
             ),
             makeCell(
               [
                 new Paragraph({
-                  children: [bodyRun(safeText(meta?.tanggal_dibuat), { size: SMALL_SIZE })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun(safeText(meta?.tanggal_dibuat))],
                 }),
                 new Paragraph({
-                  spacing: { after: 680 },
-                  children: [bodyRun('Guru Mata Pelajaran,', { size: SMALL_SIZE })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun('Guru Mata Pelajaran,')],
                 }),
+                makeSpacerParagraph(),
+                makeSpacerParagraph(),
+                makeSpacerParagraph(),
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun(safeText(id?.full_name), {
                       bold: true,
                       underline: true,
-                      size: SMALL_SIZE,
                     }),
                   ],
                 }),
                 new Paragraph({
-                  children: [bodyRun(teacherNip, { size: SMALL_SIZE, color: TEXT_MUTED })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun(teacherNip, { color: DOCX_TEXT_MUTED })],
                 }),
               ],
+              theme,
               { widthPct: 50, borderless: true },
             ),
           ],
@@ -800,6 +793,7 @@ function makeBorderlessSignatureBlock(data: GenerateAnnualPlanResponse): FileChi
 function buildWordPromesMatrixTable(
   data: GenerateAnnualPlanResponse,
   semester: 'Ganjil' | 'Genap',
+  theme: DocThemePalette,
 ): Table {
   const dok = data.dokumen;
   const totals = computeAnnualTotals(dok);
@@ -817,52 +811,61 @@ function buildWordPromesMatrixTable(
         [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [bodyRun('No', { bold: true, size: MATRIX_SIZE, color: 'FFFFFF' })],
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('No', { bold: true, color: theme.textOnPrimary })],
           }),
         ],
-        { widthPct: 3, shading: NAVY_HEX, rowSpan: 2, compact: true },
+        theme,
+        { widthPct: 3, shading: theme.primary, rowSpan: 2 },
       ),
       makeCell(
         [
           new Paragraph({
+            spacing: { ...DOCX_SPACING },
             children: [
               bodyRun('Bab / Kegiatan Pembelajaran', {
                 bold: true,
-                size: MATRIX_SIZE,
-                color: 'FFFFFF',
+                color: theme.textOnPrimary,
               }),
             ],
           }),
         ],
-        { widthPct: 24, shading: NAVY_HEX, rowSpan: 2, compact: true },
+        theme,
+        { widthPct: 24, shading: theme.primary, rowSpan: 2 },
       ),
       makeCell(
         [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [bodyRun('Kode TP', { bold: true, size: MATRIX_SIZE, color: 'FFFFFF' })],
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('Kode TP', { bold: true, color: theme.textOnPrimary })],
           }),
         ],
-        { widthPct: 7, shading: NAVY_HEX, rowSpan: 2, compact: true },
+        theme,
+        { widthPct: 7, shading: theme.primary, rowSpan: 2 },
       ),
       makeCell(
         [
           new Paragraph({
             alignment: AlignmentType.CENTER,
-            children: [bodyRun('JP', { bold: true, size: MATRIX_SIZE, color: 'FFFFFF' })],
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('JP', { bold: true, color: theme.textOnPrimary })],
           }),
         ],
-        { widthPct: 4, shading: NAVY_HEX, rowSpan: 2, compact: true },
+        theme,
+        { widthPct: 4, shading: theme.primary, rowSpan: 2 },
       ),
       ...months.map((month) =>
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [bodyRun(month, { bold: true, size: MATRIX_SIZE, color: 'FFFFFF' })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(month, { bold: true, color: theme.textOnPrimary })],
             }),
           ],
-          { widthPct: 10.33, shading: NAVY_HEX, columnSpan: 4, compact: true },
+          theme,
+          { widthPct: 10.33, shading: theme.primary, columnSpan: 4 },
         ),
       ),
     ],
@@ -876,16 +879,17 @@ function buildWordPromesMatrixTable(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { ...DOCX_SPACING },
               children: [
                 bodyRun(String(weekNum), {
                   bold: true,
-                  size: MATRIX_SIZE,
-                  color: NAVY_HEX,
+                  color: DOCX_TEXT_BLACK,
                 }),
               ],
             }),
           ],
-          { widthPct: 2.58, shading: NAVY_SUB_HEX, compact: true },
+          theme,
+          { widthPct: 2.58, shading: theme.tint },
         ),
       ),
     ),
@@ -901,36 +905,40 @@ function buildWordPromesMatrixTable(
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [bodyRun(String(idx + 1), { size: MATRIX_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(String(idx + 1))],
                   }),
                 ],
-                { compact: true },
+                theme,
               ),
               makeCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(safeText(row?.bab_atau_kegiatan), { size: MATRIX_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(safeText(row?.bab_atau_kegiatan))],
                   }),
                 ],
-                { compact: true },
-              ),
-              makeCell(
-                [
-                  new Paragraph({
-                    alignment: AlignmentType.CENTER,
-                    children: [bodyRun(safeText(row?.kode_tp), { size: MATRIX_SIZE })],
-                  }),
-                ],
-                { compact: true },
+                theme,
               ),
               makeCell(
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [bodyRun(String(rowJp), { bold: true, size: MATRIX_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(safeText(row?.kode_tp))],
                   }),
                 ],
-                { compact: true },
+                theme,
+              ),
+              makeCell(
+                [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(String(rowJp), { bold: true })],
+                  }),
+                ],
+                theme,
               ),
               ...months.flatMap((month) => {
                 const weeks = getWeeksArray(row?.distribusi_bulan, month);
@@ -939,18 +947,18 @@ function buildWordPromesMatrixTable(
                     [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
+                        spacing: { ...DOCX_SPACING },
                         children: [
                           bodyRun(val > 0 ? String(val) : '', {
                             bold: val > 0,
-                            size: MATRIX_SIZE,
-                            color: val > 0 ? NAVY_HEX : TEXT_MUTED,
+                            color: val > 0 ? theme.primary : DOCX_TEXT_MUTED,
                           }),
                         ],
                       }),
                     ],
+                    theme,
                     {
-                      shading: val > 0 ? INDIGO_CELL_HEX : undefined,
-                      compact: true,
+                      shading: val > 0 ? theme.tint : undefined,
                     },
                   ),
                 );
@@ -965,15 +973,16 @@ function buildWordPromesMatrixTable(
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
+                    spacing: { ...DOCX_SPACING },
                     children: [
                       bodyRun(`Belum ada data Promes Semester ${semester}.`, {
                         italics: true,
-                        size: MATRIX_SIZE,
                       }),
                     ],
                   }),
                 ],
-                { columnSpan: 28, compact: true },
+                theme,
+                { columnSpan: 28 },
               ),
             ],
           }),
@@ -985,47 +994,50 @@ function buildWordPromesMatrixTable(
         [
           new Paragraph({
             alignment: AlignmentType.RIGHT,
+            spacing: { ...DOCX_SPACING },
             children: [
               bodyRun(`TOTAL JP SEMESTER ${semester.toUpperCase()}`, {
                 bold: true,
-                size: MATRIX_SIZE,
-                color: NAVY_HEX,
+                color: DOCX_TEXT_BLACK,
               }),
             ],
           }),
         ],
-        { columnSpan: 3, shading: EMERALD_SUB_HEX, compact: true },
+        theme,
+        { columnSpan: 3, shading: theme.tint },
       ),
       makeCell(
         [
           new Paragraph({
             alignment: AlignmentType.CENTER,
+            spacing: { ...DOCX_SPACING },
             children: [
               bodyRun(String(totalJp), {
                 bold: true,
-                size: MATRIX_SIZE,
-                color: NAVY_HEX,
+                color: theme.primary,
               }),
             ],
           }),
         ],
-        { shading: EMERALD_SUB_HEX, compact: true },
+        theme,
+        { shading: theme.tint },
       ),
       ...weekTotals.map((val) =>
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { ...DOCX_SPACING },
               children: [
                 bodyRun(val > 0 ? String(val) : '', {
                   bold: true,
-                  size: MATRIX_SIZE,
-                  color: NAVY_HEX,
+                  color: DOCX_TEXT_BLACK,
                 }),
               ],
             }),
           ],
-          { shading: EMERALD_SUB_HEX, compact: true },
+          theme,
+          { shading: theme.tint },
         ),
       ),
     ],
@@ -1037,7 +1049,11 @@ function buildWordPromesMatrixTable(
   });
 }
 
-export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Document {
+export function buildAnnualWordDocument(
+  data: GenerateAnnualPlanResponse,
+  themeColor?: DocThemeColor,
+): Document {
+  const theme = getDocThemePalette(themeColor);
   const id = data.identitas_terkunci;
   const meta = data.metadata_tahunan;
   const dok = data.dokumen;
@@ -1062,9 +1078,10 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
       'CAPAIAN PEMBELAJARAN, TUJUAN PEMBELAJARAN, DAN ALUR TUJUAN PEMBELAJARAN (CP–TP–ATP)',
       subtitle,
       false,
+      theme,
     ),
-    makeCompactIdentityTable(data),
-    new Paragraph({ spacing: { before: 120, after: 60 }, children: [] }),
+    makeCompactIdentityTable(data, theme),
+    makeSpacerParagraph(),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
@@ -1073,44 +1090,46 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
             makeCell(
               [
                 new Paragraph({
-                  spacing: { after: 40 },
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun('Capaian Pembelajaran (CP) Semester Ganjil:', {
                       bold: true,
-                      size: SMALL_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.primary,
                     }),
                   ],
                 }),
                 new Paragraph({
-                  children: [bodyRun(safeText(dok?.cp_per_semester?.ganjil), { size: SMALL_SIZE })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun(safeText(dok?.cp_per_semester?.ganjil))],
                 }),
               ],
-              { widthPct: 50, shading: SLATE_HEADER_HEX },
+              theme,
+              { widthPct: 50, shading: theme.tint },
             ),
             makeCell(
               [
                 new Paragraph({
-                  spacing: { after: 40 },
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun('Capaian Pembelajaran (CP) Semester Genap:', {
                       bold: true,
-                      size: SMALL_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.primary,
                     }),
                   ],
                 }),
                 new Paragraph({
-                  children: [bodyRun(safeText(dok?.cp_per_semester?.genap), { size: SMALL_SIZE })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun(safeText(dok?.cp_per_semester?.genap))],
                 }),
               ],
-              { widthPct: 50, shading: SLATE_HEADER_HEX },
+              theme,
+              { widthPct: 50, shading: theme.tint },
             ),
           ],
         }),
       ],
     }),
-    new Paragraph({ spacing: { before: 120, after: 60 }, children: [] }),
+    makeSpacerParagraph(),
   );
 
   // Tabel Pemetaan ATP (9 kolom)
@@ -1137,10 +1156,12 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
                 label === 'No' || label === 'Kode TP' || label === 'JP'
                   ? AlignmentType.CENTER
                   : AlignmentType.LEFT,
-              children: [bodyRun(label, { bold: true, size: SMALL_SIZE, color: 'FFFFFF' })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(label, { bold: true, color: theme.textOnPrimary })],
             }),
           ],
-          { widthPct, shading: NAVY_HEX },
+          theme,
+          { widthPct, shading: theme.primary },
         ),
       ),
     }),
@@ -1153,64 +1174,77 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [bodyRun(String(idx + 1), { size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(String(idx + 1))],
                   }),
                 ],
+                theme,
                 { widthPct: 4 },
               ),
               makeCell(
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [bodyRun(safeText(item?.kode_tp), { bold: true, size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(safeText(item?.kode_tp), { bold: true })],
                   }),
                 ],
+                theme,
                 { widthPct: 7 },
               ),
               makeCell(
-                [new Paragraph({ children: [bodyRun(safeText(item?.semester), { size: SMALL_SIZE })] })],
+                [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(safeText(item?.semester))] })],
+                theme,
                 { widthPct: 8 },
               ),
               makeCell(
-                [new Paragraph({ children: [bodyRun(safeText(item?.bab), { size: SMALL_SIZE })] })],
+                [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(safeText(item?.bab))] })],
+                theme,
                 { widthPct: 14 },
               ),
               makeCell(
-                [new Paragraph({ children: [bodyRun(safeText(item?.elemen), { size: SMALL_SIZE })] })],
+                [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(safeText(item?.elemen))] })],
+                theme,
                 { widthPct: 11 },
               ),
               makeCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(cleanItem(item?.tujuan_pembelajaran) || '-', { size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(cleanItem(item?.tujuan_pembelajaran) || '-')],
                   }),
                 ],
+                theme,
                 { widthPct: 26 },
               ),
               makeCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(safeText(item?.materi_pokok), { size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(safeText(item?.materi_pokok))],
                   }),
                 ],
+                theme,
                 { widthPct: 13 },
               ),
               makeCell(
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
+                    spacing: { ...DOCX_SPACING },
                     children: [
                       bodyRun(String(safeNumber(item?.alokasi_jp, 0)), {
                         bold: true,
-                        size: SMALL_SIZE,
                       }),
                     ],
                   }),
                 ],
+                theme,
                 { widthPct: 5 },
               ),
               makeCell(
-                [new Paragraph({ children: [bodyRun(dimensi, { size: SMALL_SIZE })] })],
+                [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(dimensi)] })],
+                theme,
                 { widthPct: 12 },
               ),
             ],
@@ -1223,9 +1257,11 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
-                    children: [bodyRun('Belum ada data pemetaan ATP.', { italics: true, size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun('Belum ada data pemetaan ATP.', { italics: true })],
                   }),
                 ],
+                theme,
                 { columnSpan: 9 },
               ),
             ],
@@ -1237,33 +1273,35 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
           [
             new Paragraph({
               alignment: AlignmentType.RIGHT,
+              spacing: { ...DOCX_SPACING },
               children: [
                 bodyRun('TOTAL ALOKASI WAKTU ATP (1 TAHUN AJARAN)', {
                   bold: true,
-                  size: SMALL_SIZE,
-                  color: NAVY_HEX,
+                  color: DOCX_TEXT_BLACK,
                 }),
               ],
             }),
           ],
-          { columnSpan: 7, shading: EMERALD_SUB_HEX },
+          theme,
+          { columnSpan: 7, shading: theme.tint },
         ),
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { ...DOCX_SPACING },
               children: [
                 bodyRun(`${totals.atpTotalJp} JP`, {
                   bold: true,
-                  size: SMALL_SIZE,
-                  color: NAVY_HEX,
+                  color: theme.primary,
                 }),
               ],
             }),
           ],
-          { shading: EMERALD_SUB_HEX },
+          theme,
+          { shading: theme.tint },
         ),
-        makeCell([new Paragraph({ children: [] })], { shading: EMERALD_SUB_HEX }),
+        makeCell([makeSpacerParagraph()], theme, { shading: theme.tint }),
       ],
     }),
   ];
@@ -1273,16 +1311,16 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: atpTableRows,
     }),
-    ...makeBorderlessSignatureBlock(data),
+    ...makeBorderlessSignatureBlock(data, theme),
   );
 
   // =========================================================================
   // BAGIAN 2: PROGRAM TAHUNAN (PROTA) — HALAMAN BARU
   // =========================================================================
   children.push(
-    ...makeSectionHeader('PROGRAM TAHUNAN (PROTA)', subtitle, true),
-    makeCompactIdentityTable(data),
-    new Paragraph({ spacing: { before: 120, after: 60 }, children: [] }),
+    ...makeSectionHeader('PROGRAM TAHUNAN (PROTA)', subtitle, true, theme),
+    makeCompactIdentityTable(data, theme),
+    makeSpacerParagraph(),
   );
 
   const protaHeaders: Array<[string, number]> = [
@@ -1303,79 +1341,93 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [bodyRun(String(protaSeq++), { size: SMALL_SIZE })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(String(protaSeq++))],
             }),
           ],
+          theme,
           { widthPct: 5 },
         ),
         makeCell(
-          [new Paragraph({ children: [bodyRun(semLabel, { size: SMALL_SIZE })] })],
+          [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(semLabel)] })],
+          theme,
           { widthPct: 10 },
         ),
         makeCell(
-          [new Paragraph({ children: [bodyRun(safeText(item?.bab), { bold: true, size: SMALL_SIZE })] })],
+          [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(safeText(item?.bab), { bold: true })] })],
+          theme,
           { widthPct: 22 },
         ),
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [bodyRun(safeText(item?.kode_tp_terkait), { size: SMALL_SIZE })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(safeText(item?.kode_tp_terkait))],
             }),
           ],
+          theme,
           { widthPct: 11 },
         ),
         makeCell(
           [
             new Paragraph({
-              children: [bodyRun(safeText(item?.ringkasan_materi), { size: SMALL_SIZE })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(safeText(item?.ringkasan_materi))],
             }),
           ],
+          theme,
           { widthPct: 28 },
         ),
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
+              spacing: { ...DOCX_SPACING },
               children: [
                 bodyRun(`${safeNumber(item?.alokasi_jp, 0)} JP`, {
                   bold: true,
-                  size: SMALL_SIZE,
                 }),
               ],
             }),
           ],
+          theme,
           { widthPct: 9 },
         ),
         makeCell(
-          [new Paragraph({ children: [bodyRun(safeText(item?.keterangan), { size: SMALL_SIZE })] })],
+          [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun(safeText(item?.keterangan))] })],
+          theme,
           { widthPct: 15 },
         ),
       ],
     });
 
-  const makeProtaSummaryRow = (label: string, jpValue: number, shading: string): TableRow =>
+  const makeProtaSummaryRow = (label: string, jpValue: number): TableRow =>
     new TableRow({
       children: [
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.RIGHT,
-              children: [bodyRun(label, { bold: true, size: SMALL_SIZE, color: NAVY_HEX })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(label, { bold: true, color: DOCX_TEXT_BLACK })],
             }),
           ],
-          { columnSpan: 5, shading },
+          theme,
+          { columnSpan: 5, shading: theme.tint },
         ),
         makeCell(
           [
             new Paragraph({
               alignment: AlignmentType.CENTER,
-              children: [bodyRun(`${jpValue} JP`, { bold: true, size: SMALL_SIZE, color: NAVY_HEX })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(`${jpValue} JP`, { bold: true, color: theme.primary })],
             }),
           ],
-          { shading },
+          theme,
+          { shading: theme.tint },
         ),
-        makeCell([new Paragraph({ children: [] })], { shading }),
+        makeCell([makeSpacerParagraph()], theme, { shading: theme.tint }),
       ],
     });
 
@@ -1393,10 +1445,12 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
                     label === 'No' || label === 'Kode TP' || label === 'Alokasi JP'
                       ? AlignmentType.CENTER
                       : AlignmentType.LEFT,
-                  children: [bodyRun(label, { bold: true, size: SMALL_SIZE, color: 'FFFFFF' })],
+                  spacing: { ...DOCX_SPACING },
+                  children: [bodyRun(label, { bold: true, color: theme.textOnPrimary })],
                 }),
               ],
-              { widthPct, shading: NAVY_HEX },
+              theme,
+              { widthPct, shading: theme.primary },
             ),
           ),
         }),
@@ -1404,22 +1458,19 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
         makeProtaSummaryRow(
           'Subtotal Alokasi Waktu Semester Ganjil',
           totals.protaGanjilJp,
-          NAVY_SUB_HEX,
         ),
         ...protaGenap.map((r) => makeProtaDataRow(r, 'Genap')),
         makeProtaSummaryRow(
           'Subtotal Alokasi Waktu Semester Genap',
           totals.protaGenapJp,
-          NAVY_SUB_HEX,
         ),
         makeProtaSummaryRow(
           'TOTAL ALOKASI WAKTU 1 TAHUN AJARAN',
           totals.protaTotalJp,
-          EMERALD_SUB_HEX,
         ),
       ],
     }),
-    ...makeBorderlessSignatureBlock(data),
+    ...makeBorderlessSignatureBlock(data, theme),
   );
 
   // =========================================================================
@@ -1428,14 +1479,14 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
   const pekanGanjil = safeNumber(meta?.pekan_efektif_ganjil, 18);
   const jpMinggu = safeNumber(meta?.jp_per_minggu, 4);
   children.push(
-    ...makeSectionHeader('PROGRAM SEMESTER GANJIL (PROMES)', subtitle, true),
-    makeCompactIdentityTable(data, [
+    ...makeSectionHeader('PROGRAM SEMESTER GANJIL (PROMES)', subtitle, true, theme),
+    makeCompactIdentityTable(data, theme, [
       'Pekan Efektif Ganjil',
       `${pekanGanjil} pekan × ${jpMinggu} JP/minggu = ${pekanGanjil * jpMinggu} JP`,
     ]),
-    new Paragraph({ spacing: { before: 120, after: 60 }, children: [] }),
-    buildWordPromesMatrixTable(data, 'Ganjil'),
-    ...makeBorderlessSignatureBlock(data),
+    makeSpacerParagraph(),
+    buildWordPromesMatrixTable(data, 'Ganjil', theme),
+    ...makeBorderlessSignatureBlock(data, theme),
   );
 
   // =========================================================================
@@ -1443,17 +1494,18 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
   // =========================================================================
   const pekanGenap = safeNumber(meta?.pekan_efektif_genap, 16);
   children.push(
-    ...makeSectionHeader('PROGRAM SEMESTER GENAP (PROMES)', subtitle, true),
-    makeCompactIdentityTable(data, [
+    ...makeSectionHeader('PROGRAM SEMESTER GENAP (PROMES)', subtitle, true, theme),
+    makeCompactIdentityTable(data, theme, [
       'Pekan Efektif Genap',
       `${pekanGenap} pekan × ${jpMinggu} JP/minggu = ${pekanGenap * jpMinggu} JP`,
     ]),
-    new Paragraph({ spacing: { before: 120, after: 60 }, children: [] }),
-    buildWordPromesMatrixTable(data, 'Genap'),
-    ...makeBorderlessSignatureBlock(data),
+    makeSpacerParagraph(),
+    buildWordPromesMatrixTable(data, 'Genap', theme),
+    ...makeBorderlessSignatureBlock(data, theme),
   );
 
   return new Document({
+    styles: DOCX_DEFAULT_STYLES,
     sections: [
       {
         properties: {
@@ -1479,8 +1531,9 @@ export function buildAnnualWordDocument(data: GenerateAnnualPlanResponse): Docum
 
 export async function downloadAnnualWord(
   data: GenerateAnnualPlanResponse,
+  themeColor?: DocThemeColor,
 ): Promise<string> {
-  const doc = buildAnnualWordDocument(data);
+  const doc = buildAnnualWordDocument(data, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildAnnualWordFilename(data);
   triggerBrowserBlobDownload(blob, filename);

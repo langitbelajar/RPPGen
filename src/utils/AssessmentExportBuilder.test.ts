@@ -326,3 +326,56 @@ test('Anonymous mode strips all school, teacher, principal, NIP, and signature b
   assert.equal(teacherCsv.includes('Capaian Pembelajaran'), true);
   assert.equal(teacherCsv.includes('Teorema Pythagoras'), true);
 });
+
+test('AssessmentExportBuilder Word enforces Times New Roman 11pt/14pt, Single 1.0 spacing, and dynamic theme colors', async () => {
+  const pkg = makeSamplePackage(false);
+
+  const blackFullBuf = await Packer.toBuffer(
+    buildFullAssessmentDocument(pkg, 'black'),
+  );
+  const blackFullXml = extractDocxDocumentXml(blackFullBuf);
+
+  assert.equal(blackFullXml.includes('Times New Roman'), true);
+  assert.equal(blackFullXml.includes('Calibri'), false);
+  assert.equal(blackFullXml.includes('Arial'), false);
+
+  const sizes = [...blackFullXml.matchAll(/w:sz w:val="(\d+)"/g)].map((m) => m[1]);
+  assert.ok(sizes.length > 10);
+  for (const sz of sizes) {
+    assert.ok(
+      sz === '22' || sz === '28',
+      `Unexpected font size w:sz=${sz} in Assessment DOCX (only 22 and 28 allowed)`,
+    );
+  }
+  assert.ok(sizes.includes('28'), 'Assessment main titles should use 14pt (28)');
+  assert.ok(sizes.includes('22'), 'Assessment body/tables/options should use 11pt (22)');
+
+  const spacings = [...blackFullXml.matchAll(/<w:spacing\b([^/>]*)\/>/g)].map(
+    (m) => m[1],
+  );
+  assert.ok(spacings.length > 10);
+  for (const attrs of spacings) {
+    assert.ok(
+      attrs.includes('w:before="0"') &&
+        attrs.includes('w:after="0"') &&
+        attrs.includes('w:line="240"'),
+      `Non-uniform spacing found in Assessment DOCX: <w:spacing${attrs}/>`,
+    );
+  }
+
+  assert.equal(blackFullXml.includes('111827'), true);
+  assert.equal(blackFullXml.includes('F3F4F6'), true);
+  assert.equal(blackFullXml.includes('374151'), true);
+  assert.equal(blackFullXml.includes('1E3A8A'), false);
+
+  // Dark orange exam-only paper
+  const orangePaperBuf = await Packer.toBuffer(
+    buildExamPaperOnlyDocument(pkg, 'dark_orange'),
+  );
+  const orangePaperXml = extractDocxDocumentXml(orangePaperBuf);
+  assert.equal(orangePaperXml.includes('C2410C'), true);
+  assert.equal(orangePaperXml.includes('FFF7ED'), true);
+  assert.equal(orangePaperXml.includes('FDBA74'), true);
+  assert.equal(orangePaperXml.includes('1E3A8A'), false);
+});
+

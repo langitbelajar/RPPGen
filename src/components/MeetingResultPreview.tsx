@@ -29,6 +29,7 @@ import {
   downloadFullChapterRppmDocx,
   downloadLkmOnlyDocx,
 } from '../utils/DocxBuilder';
+import { DocThemeColorPicker, useDocThemeColor } from './DocThemeColorPicker';
 
 interface MeetingResultPreviewProps {
   rppmHeader: GenerateRppmHeaderResponse | null;
@@ -52,6 +53,7 @@ export function MeetingResultPreview({
   const [runSheetIndex, setRunSheetIndex] = useState(0);
   const [downloadingFull, setDownloadingFull] = useState(false);
   const [downloadingLkm, setDownloadingLkm] = useState(false);
+  const { themeColor, palette, setThemeColor } = useDocThemeColor();
 
   const combinedWarnings = useMemo(() => {
     const seen = new Set<string>();
@@ -168,7 +170,11 @@ export function MeetingResultPreview({
   async function handleDownloadFull() {
     setDownloadingFull(true);
     try {
-      const filename = await downloadFullChapterRppmDocx(rppmHeader, meetings);
+      const filename = await downloadFullChapterRppmDocx(
+        rppmHeader,
+        meetings,
+        themeColor,
+      );
       onNotify('success', `Berhasil mengunduh ${filename}`);
     } catch {
       onNotify('error', 'Gagal mengunduh dokumen RPPM lengkap 1 Bab (.docx).');
@@ -180,7 +186,11 @@ export function MeetingResultPreview({
   async function handleDownloadLkmOnly() {
     setDownloadingLkm(true);
     try {
-      const filename = await downloadLkmOnlyDocx(rppmHeader, meetings);
+      const filename = await downloadLkmOnlyDocx(
+        rppmHeader,
+        meetings,
+        themeColor,
+      );
       onNotify('success', `Berhasil mengunduh ${filename}`);
     } catch {
       onNotify('error', 'Gagal mengunduh Lampiran LKM (.docx).');
@@ -218,6 +228,8 @@ export function MeetingResultPreview({
               )}
             </div>
           </div>
+
+          <DocThemeColorPicker value={themeColor} onChange={setThemeColor} />
 
           {/* 3 Primary Action Buttons */}
           <div className="flex flex-wrap items-center gap-2.5">
@@ -329,11 +341,18 @@ export function MeetingResultPreview({
       {subTab === 'formal' && (
         <article
           data-testid="formal-rppm-document"
+          data-doc-theme={themeColor}
           className="print-document-sheet space-y-7 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-10"
         >
           {/* KOP JUDUL DOKUMEN (1 kali di atas) */}
-          <header className="border-b-2 border-indigo-900 pb-4 text-center">
-            <h3 className="text-lg font-bold tracking-tight text-indigo-900 sm:text-xl">
+          <header
+            className="border-b-2 pb-4 text-center"
+            style={{ borderBottomColor: palette.primaryHex }}
+          >
+            <h3
+              className="print-doc-title text-lg font-bold tracking-tight sm:text-xl"
+              style={{ color: palette.primaryHex }}
+            >
               RENCANA PELAKSANAAN PEMBELAJARAN MENDALAM (RPPM)
             </h3>
             <p className="mt-1 text-sm font-bold uppercase text-slate-900">
@@ -350,19 +369,27 @@ export function MeetingResultPreview({
           {/* BAGIAN I. IDENTIFIKASI                                          */}
           {/* =============================================================== */}
           <section className="space-y-5">
-            <div className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-bold tracking-wide text-white">
+            <div
+              data-testid="rppm-banner-1"
+              className="rounded-lg px-4 py-2 text-sm font-bold tracking-wide text-white"
+              style={{ backgroundColor: palette.primaryHex, color: '#FFFFFF' }}
+            >
               BAGIAN I. IDENTIFIKASI
             </div>
 
             {/* A. IDENTITAS RPPM */}
             <div className="space-y-2.5">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 A. IDENTITAS RPPM
               </h4>
               <div className="overflow-x-auto">
                 <table
                   data-testid="formal-identity-table"
-                  className="w-full border-collapse border border-slate-200 text-sm"
+                  className="w-full border-collapse border text-sm"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   <tbody>
                     {(isAnonymous
@@ -387,8 +414,18 @@ export function MeetingResultPreview({
                           ['Tahun Ajaran', tahunAjaran],
                         ]
                     ).map(([label, value]) => (
-                      <tr key={label} className="border-b border-slate-200">
-                        <th className="w-1/3 bg-slate-50 px-3.5 py-2.5 text-left font-semibold text-slate-700">
+                      <tr
+                        key={label}
+                        className="border-b"
+                        style={{ borderColor: palette.borderHex }}
+                      >
+                        <th
+                          className="w-1/3 border-r px-3.5 py-2.5 text-left font-semibold text-slate-900"
+                          style={{
+                            backgroundColor: palette.tintHex,
+                            borderColor: palette.borderHex,
+                          }}
+                        >
                           {label}
                         </th>
                         <td
@@ -408,7 +445,10 @@ export function MeetingResultPreview({
 
             {/* B. IDENTIFIKASI KESIAPAN MURID */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 B. IDENTIFIKASI KESIAPAN MURID
               </h4>
               <dl className="space-y-1.5 text-sm leading-relaxed text-slate-800">
@@ -448,7 +488,10 @@ export function MeetingResultPreview({
 
             {/* C. KARAKTERISTIK MATERI PELAJARAN */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 C. KARAKTERISTIK MATERI PELAJARAN
               </h4>
               <dl className="space-y-1.5 text-sm leading-relaxed text-slate-800">
@@ -507,7 +550,10 @@ export function MeetingResultPreview({
 
             {/* D. DIMENSI PROFIL LULUSAN */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 D. DIMENSI PROFIL LULUSAN
               </h4>
               {dimensiList.length > 0 ? (
@@ -543,13 +589,19 @@ export function MeetingResultPreview({
           {/* BAGIAN II. DESAIN PEMBELAJARAN                                  */}
           {/* =============================================================== */}
           <section className="space-y-5">
-            <div className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-bold tracking-wide text-white">
+            <div
+              className="rounded-lg px-4 py-2 text-sm font-bold tracking-wide text-white"
+              style={{ backgroundColor: palette.primaryHex, color: '#FFFFFF' }}
+            >
               BAGIAN II. DESAIN PEMBELAJARAN
             </div>
 
             {/* A. CAPAIAN PEMBELAJARAN (CP) */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 A. CAPAIAN PEMBELAJARAN (CP)
               </h4>
               <div
@@ -581,7 +633,10 @@ export function MeetingResultPreview({
 
             {/* B. LINTAS DISIPLIN ILMU */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 B. LINTAS DISIPLIN ILMU
               </h4>
               {lintasList.length > 0 ? (
@@ -607,7 +662,10 @@ export function MeetingResultPreview({
 
             {/* C. TUJUAN PEMBELAJARAN (PER PERTEMUAN) */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 C. TUJUAN PEMBELAJARAN
               </h4>
               {rencanaPertemuan.length > 0 ? (
@@ -653,7 +711,10 @@ export function MeetingResultPreview({
 
             {/* D. TOPIK PEMBELAJARAN KONTEKSTUAL */}
             <div className="space-y-2">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 D. TOPIK PEMBELAJARAN KONTEKSTUAL
               </h4>
               <p className="text-sm leading-relaxed text-slate-800">
@@ -663,7 +724,10 @@ export function MeetingResultPreview({
 
             {/* E. KERANGKA PEMBELAJARAN (1-4) */}
             <div className="space-y-3">
-              <h4 className="border-b border-indigo-200 pb-1 text-sm font-bold text-indigo-900">
+              <h4
+                className="border-b pb-1 text-sm font-bold"
+                style={{ color: palette.primaryHex, borderBottomColor: palette.borderHex }}
+              >
                 E. KERANGKA PEMBELAJARAN
               </h4>
 
@@ -770,7 +834,10 @@ export function MeetingResultPreview({
           {/* BAGIAN III. LANGKAH-LANGKAH PEMBELAJARAN BERDIFERENSIASI        */}
           {/* =============================================================== */}
           <section className="space-y-6">
-            <div className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-bold tracking-wide text-white">
+            <div
+              className="rounded-lg px-4 py-2 text-sm font-bold tracking-wide text-white"
+              style={{ backgroundColor: palette.primaryHex, color: '#FFFFFF' }}
+            >
               BAGIAN III. LANGKAH-LANGKAH PEMBELAJARAN BERDIFERENSIASI
             </div>
 
@@ -799,13 +866,26 @@ export function MeetingResultPreview({
                 <div
                   key={`bagian-3-pertemuan-${mNum}`}
                   data-testid={`formal-meeting-block-${mNum}`}
-                  className="space-y-4 rounded-xl border border-slate-200 bg-slate-50/40 p-4 sm:p-5"
+                  className="space-y-4 rounded-xl border bg-slate-50/40 p-4 sm:p-5"
+                  style={{ borderColor: palette.borderHex }}
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-indigo-200 pb-2">
-                    <h4 className="text-sm font-bold text-indigo-950 sm:text-base">
+                  <div
+                    className="flex flex-wrap items-center justify-between gap-2 border-b pb-2"
+                    style={{ borderBottomColor: palette.borderHex }}
+                  >
+                    <h4
+                      className="text-sm font-bold sm:text-base"
+                      style={{ color: palette.primaryHex }}
+                    >
                       PERTEMUAN KE-{mNum}: {subtopik}
                     </h4>
-                    <span className="rounded-lg bg-indigo-100 px-2.5 py-1 text-xs font-semibold tabular-nums text-indigo-900">
+                    <span
+                      className="rounded-lg px-2.5 py-1 text-xs font-semibold tabular-nums"
+                      style={{
+                        backgroundColor: palette.tintHex,
+                        color: palette.primaryHex,
+                      }}
+                    >
                       {mAlokasi}
                     </span>
                   </div>
@@ -826,16 +906,33 @@ export function MeetingResultPreview({
 
                   {/* Tabel 3 Kolom Langkah Pembelajaran */}
                   <div className="overflow-x-auto">
-                    <table className="w-full border-collapse border border-slate-200 bg-white text-xs sm:text-sm">
-                      <thead className="bg-indigo-50 text-indigo-900">
+                    <table
+                      className="w-full border-collapse border bg-white text-xs sm:text-sm"
+                      style={{ borderColor: palette.borderHex }}
+                    >
+                      <thead
+                        style={{
+                          backgroundColor: palette.primaryHex,
+                          color: '#FFFFFF',
+                        }}
+                      >
                         <tr>
-                          <th className="w-1/5 border border-slate-200 px-3 py-2 text-left font-semibold">
+                          <th
+                            className="w-1/5 border px-3 py-2 text-left font-semibold"
+                            style={{ borderColor: palette.borderHex }}
+                          >
                             Tahap &amp; Menit
                           </th>
-                          <th className="w-2/5 border border-slate-200 px-3 py-2 text-left font-semibold">
+                          <th
+                            className="w-2/5 border px-3 py-2 text-left font-semibold"
+                            style={{ borderColor: palette.borderHex }}
+                          >
                             Aktivitas Pembelajaran Resmi
                           </th>
-                          <th className="w-2/5 border border-slate-200 px-3 py-2 text-left font-semibold">
+                          <th
+                            className="w-2/5 border px-3 py-2 text-left font-semibold"
+                            style={{ borderColor: palette.borderHex }}
+                          >
                             Skrip Aksi Guru
                           </th>
                         </tr>
@@ -880,7 +977,10 @@ export function MeetingResultPreview({
                                 {toDisplayText(row.durasi, '0')} menit
                               </div>
                               {row.prinsip && row.prinsip !== '-' && (
-                                <div className="mt-1 text-[11px] font-medium text-indigo-700">
+                                <div
+                                  className="mt-1 text-[11px] font-medium"
+                                  style={{ color: palette.primaryHex }}
+                                >
                                   Prinsip: {row.prinsip}
                                 </div>
                               )}
@@ -919,7 +1019,10 @@ export function MeetingResultPreview({
                       Diferensiasi Pembelajaran Pertemuan {mNum}:
                     </p>
                     <div className="overflow-x-auto">
-                      <table className="w-full border-collapse border border-slate-200 bg-white text-xs sm:text-sm">
+                      <table
+                        className="w-full border-collapse border bg-white text-xs sm:text-sm"
+                        style={{ borderColor: palette.borderHex }}
+                      >
                         <tbody>
                           {[
                             [
@@ -935,8 +1038,18 @@ export function MeetingResultPreview({
                               safeCleanText(perangkat?.diferensiasi_pembelajaran?.pengayaan),
                             ],
                           ].map(([label, desc]) => (
-                            <tr key={label} className="border-b border-slate-200">
-                              <th className="w-1/3 bg-slate-50 px-3 py-2 text-left font-semibold text-slate-800">
+                            <tr
+                              key={label}
+                              className="border-b"
+                              style={{ borderColor: palette.borderHex }}
+                            >
+                              <th
+                                className="w-1/3 border-r px-3 py-2 text-left font-semibold text-slate-900"
+                                style={{
+                                  backgroundColor: palette.tintHex,
+                                  borderColor: palette.borderHex,
+                                }}
+                              >
                                 {label}
                               </th>
                               <td className="px-3 py-2 text-slate-800">{desc}</td>
@@ -954,19 +1067,39 @@ export function MeetingResultPreview({
                         Ceklis Observasi Cepat Pertemuan {mNum}:
                       </p>
                       <div className="overflow-x-auto">
-                        <table className="w-full border-collapse border border-slate-200 bg-white text-xs sm:text-sm">
-                          <thead className="bg-indigo-50 text-indigo-900">
+                        <table
+                          className="w-full border-collapse border bg-white text-xs sm:text-sm"
+                          style={{ borderColor: palette.borderHex }}
+                        >
+                          <thead
+                            style={{
+                              backgroundColor: palette.primaryHex,
+                              color: '#FFFFFF',
+                            }}
+                          >
                             <tr>
-                              <th className="border border-slate-200 px-3 py-2 text-left font-semibold">
+                              <th
+                                className="border px-3 py-2 text-left font-semibold"
+                                style={{ borderColor: palette.borderHex }}
+                              >
                                 Indikator
                               </th>
-                              <th className="border border-slate-200 px-3 py-2 text-left font-semibold">
+                              <th
+                                className="border px-3 py-2 text-left font-semibold"
+                                style={{ borderColor: palette.borderHex }}
+                              >
                                 Mulai Berkembang
                               </th>
-                              <th className="border border-slate-200 px-3 py-2 text-left font-semibold">
+                              <th
+                                className="border px-3 py-2 text-left font-semibold"
+                                style={{ borderColor: palette.borderHex }}
+                              >
                                 Cakap
                               </th>
-                              <th className="border border-slate-200 px-3 py-2 text-left font-semibold">
+                              <th
+                                className="border px-3 py-2 text-left font-semibold"
+                                style={{ borderColor: palette.borderHex }}
+                              >
                                 Mahir
                               </th>
                             </tr>
@@ -1016,8 +1149,14 @@ export function MeetingResultPreview({
                       )}
                     </div>
 
-                    <div className="rounded-lg border border-indigo-200 bg-indigo-50/50 p-3.5 text-xs sm:text-sm">
-                      <p className="font-bold text-indigo-950">
+                    <div
+                      className="rounded-lg border p-3.5 text-xs sm:text-sm"
+                      style={{
+                        backgroundColor: palette.tintHex,
+                        borderColor: palette.borderHex,
+                      }}
+                    >
+                      <p className="font-bold" style={{ color: palette.primaryHex }}>
                         Skenario Cadangan (Plan B Darurat):
                       </p>
                       <p className="mt-1.5 leading-relaxed text-slate-800">
@@ -1034,14 +1173,19 @@ export function MeetingResultPreview({
           {/* BAGIAN IV. ASESMEN PEMBELAJARAN (1 BAB)                         */}
           {/* =============================================================== */}
           <section data-testid="formal-bagian-iv" className="space-y-4">
-            <div className="rounded-lg bg-indigo-900 px-4 py-2 text-sm font-bold tracking-wide text-white">
+            <div
+              className="rounded-lg px-4 py-2 text-sm font-bold tracking-wide text-white"
+              style={{ backgroundColor: palette.primaryHex, color: '#FFFFFF' }}
+            >
               BAGIAN IV. ASESMEN PEMBELAJARAN (1 BAB)
             </div>
 
             <div className="space-y-4 text-sm leading-relaxed text-slate-800">
               {/* 1. Diagnostik */}
               <div>
-                <h4 className="font-bold text-indigo-900">1. Asesmen Diagnostik (Awal Bab)</h4>
+                <h4 className="font-bold" style={{ color: palette.primaryHex }}>
+                  1. Asesmen Diagnostik (Awal Bab)
+                </h4>
                 {diagnostikList.length > 0 ? (
                   <ul className="mt-1 list-disc space-y-1 pl-5">
                     {diagnostikList.map((item, idx) => (
@@ -1055,7 +1199,9 @@ export function MeetingResultPreview({
 
               {/* 2. Formatif */}
               <div>
-                <h4 className="font-bold text-indigo-900">2. Asesmen Formatif (Selama Proses)</h4>
+                <h4 className="font-bold" style={{ color: palette.primaryHex }}>
+                  2. Asesmen Formatif (Selama Proses)
+                </h4>
                 {formatifList.length > 0 ? (
                   <ul className="mt-1 list-disc space-y-1 pl-5">
                     {formatifList.map((item, idx) => (
@@ -1069,7 +1215,9 @@ export function MeetingResultPreview({
 
               {/* 3. Sumatif Non-Tes */}
               <div>
-                <h4 className="font-bold text-indigo-900">3. Asesmen Sumatif Non-Tes</h4>
+                <h4 className="font-bold" style={{ color: palette.primaryHex }}>
+                  3. Asesmen Sumatif Non-Tes
+                </h4>
                 <ul className="mt-1 list-disc space-y-1 pl-5">
                   <li>
                     <strong className="font-semibold text-slate-900">Produk / Proyek: </strong>
@@ -1084,7 +1232,7 @@ export function MeetingResultPreview({
 
               {/* 4. Instrumen Soal Pilihan Ganda */}
               <div>
-                <h4 className="font-bold text-indigo-900">
+                <h4 className="font-bold" style={{ color: palette.primaryHex }}>
                   4. Instrumen Asesmen Sumatif — Soal Pilihan Ganda
                 </h4>
                 {soalPg.length > 0 ? (
@@ -1120,7 +1268,7 @@ export function MeetingResultPreview({
 
               {/* 5. Instrumen Soal Uraian */}
               <div>
-                <h4 className="font-bold text-indigo-900">
+                <h4 className="font-bold" style={{ color: palette.primaryHex }}>
                   5. Instrumen Asesmen Sumatif — Soal Uraian
                 </h4>
                 {soalUraian.length > 0 ? (
@@ -1135,8 +1283,14 @@ export function MeetingResultPreview({
               </div>
 
               {/* 6. Kunci Jawaban & Pedoman Penskoran */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-4">
-                <h4 className="font-bold text-indigo-900">
+              <div
+                className="rounded-xl border p-4"
+                style={{
+                  backgroundColor: palette.tintHex,
+                  borderColor: palette.borderHex,
+                }}
+              >
+                <h4 className="font-bold" style={{ color: palette.primaryHex }}>
                   6. Kunci Jawaban &amp; Pedoman Penskoran
                 </h4>
                 {soalPg.length > 0 && (
@@ -1147,7 +1301,10 @@ export function MeetingResultPreview({
                     <ol className="mt-1 list-decimal space-y-1 pl-5 text-xs sm:text-sm">
                       {soalPg.map((soal, idx) => (
                         <li key={idx}>
-                          <strong className="font-bold text-indigo-900">
+                          <strong
+                            className="font-bold"
+                            style={{ color: palette.primaryHex }}
+                          >
                             {safeCleanText(soal?.kunci)}
                           </strong>
                           {soal?.pembahasan && (
@@ -1227,7 +1384,10 @@ export function MeetingResultPreview({
                 className="print-page-break border-t-2 border-dashed border-slate-300 pt-8"
               >
                 <div className="text-center">
-                  <h4 className="text-base font-bold text-indigo-900 sm:text-lg">
+                  <h4
+                    className="print-doc-title text-base font-bold sm:text-lg"
+                    style={{ color: palette.primaryHex }}
+                  >
                     LAMPIRAN: LEMBAR KERJA MURID (LKM) PERTEMUAN KE-{mNum}
                   </h4>
                   <p className="mt-1 text-sm font-semibold text-slate-900">
@@ -1235,7 +1395,13 @@ export function MeetingResultPreview({
                   </p>
                 </div>
 
-                <div className="mt-4 grid grid-cols-1 gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs sm:grid-cols-2">
+                <div
+                  className="mt-4 grid grid-cols-1 gap-2 rounded-xl border p-3.5 text-xs sm:grid-cols-2"
+                  style={{
+                    backgroundColor: palette.tintHex,
+                    borderColor: palette.borderHex,
+                  }}
+                >
                   <div>
                     <span className="font-semibold text-slate-700">Nama Murid / Kelompok:</span>{' '}
                     ........................................
@@ -1271,8 +1437,17 @@ export function MeetingResultPreview({
                     )}
                   </div>
 
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
-                    <p className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+                  <div
+                    className="rounded-xl border p-4"
+                    style={{
+                      backgroundColor: palette.tintHex,
+                      borderColor: palette.borderHex,
+                    }}
+                  >
+                    <p
+                      className="text-xs font-bold uppercase tracking-wide"
+                      style={{ color: palette.primaryHex }}
+                    >
                       Studi Kasus Kontekstual
                     </p>
                     <p className="mt-1.5 leading-relaxed text-slate-800">

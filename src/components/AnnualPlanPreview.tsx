@@ -32,6 +32,7 @@ import {
   downloadAnnualExcel,
   downloadAnnualWord,
 } from '../utils/AnnualExportBuilder';
+import { DocThemeColorPicker, useDocThemeColor } from './DocThemeColorPicker';
 
 interface AnnualPlanPreviewProps {
   annualResult: GenerateAnnualPlanResponse;
@@ -89,6 +90,7 @@ export function AnnualPlanPreview({
   const [previewTab, setPreviewTab] = useState<'atp' | 'prota' | 'promes'>('atp');
   const [downloadingExcel, setDownloadingExcel] = useState(false);
   const [downloadingWord, setDownloadingWord] = useState(false);
+  const { themeColor, palette, setThemeColor } = useDocThemeColor();
 
   const annualTotals = useMemo(
     () => computeAnnualTotals(annualResult.dokumen),
@@ -139,7 +141,7 @@ export function AnnualPlanPreview({
   async function handleDownloadWord() {
     setDownloadingWord(true);
     try {
-      const filename = await downloadAnnualWord(annualResult);
+      const filename = await downloadAnnualWord(annualResult, themeColor);
       onNotify('success', `Berhasil mengunduh Word Resmi: ${filename}`);
     } catch {
       onNotify('error', 'Gagal membuat file Word Resmi (.docx).');
@@ -190,9 +192,15 @@ export function AnnualPlanPreview({
         data-testid={`promes-matrix-${semester.toLowerCase()}`}
         className={`space-y-4 ${semester === 'Genap' ? 'print-page-break pt-6 border-t border-slate-200' : ''}`}
       >
-        <div className="flex flex-col gap-1 border-b-2 border-indigo-900 pb-3 sm:flex-row sm:items-end sm:justify-between">
+        <div
+          className="flex flex-col gap-1 border-b-2 pb-3 sm:flex-row sm:items-end sm:justify-between"
+          style={{ borderBottomColor: palette.primaryHex }}
+        >
           <div>
-            <h3 className="text-base font-bold tracking-tight text-indigo-900 sm:text-lg">
+            <h3
+              className="print-doc-title text-base font-bold tracking-tight sm:text-lg"
+              style={{ color: palette.primaryHex }}
+            >
               PROGRAM SEMESTER {semester.toUpperCase()} (PROMES)
             </h3>
             <p className="text-xs font-medium text-slate-600">
@@ -206,31 +214,43 @@ export function AnnualPlanPreview({
           </p>
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-slate-200">
+        <div
+          className="overflow-x-auto rounded-xl border"
+          style={{ borderColor: palette.borderHex }}
+        >
           <table className="w-full min-w-[980px] border-collapse bg-white text-xs">
             <thead>
-              <tr className="bg-indigo-900 text-white">
+              <tr
+                style={{
+                  backgroundColor: palette.primaryHex,
+                  color: '#FFFFFF',
+                }}
+              >
                 <th
                   rowSpan={2}
-                  className="w-10 border border-indigo-800 px-2 py-2 text-center font-semibold"
+                  className="w-10 border px-2 py-2 text-center font-semibold"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   No
                 </th>
                 <th
                   rowSpan={2}
-                  className="min-w-[200px] border border-indigo-800 px-3 py-2 text-left font-semibold"
+                  className="min-w-[200px] border px-3 py-2 text-left font-semibold"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   Bab / Kegiatan Pembelajaran
                 </th>
                 <th
                   rowSpan={2}
-                  className="w-20 border border-indigo-800 px-2 py-2 text-center font-semibold"
+                  className="w-20 border px-2 py-2 text-center font-semibold"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   Kode TP
                 </th>
                 <th
                   rowSpan={2}
-                  className="w-12 border border-indigo-800 px-2 py-2 text-center font-semibold"
+                  className="w-12 border px-2 py-2 text-center font-semibold"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   JP
                 </th>
@@ -238,18 +258,25 @@ export function AnnualPlanPreview({
                   <th
                     key={month}
                     colSpan={4}
-                    className="border border-indigo-800 px-1.5 py-1.5 text-center font-semibold"
+                    className="border px-1.5 py-1.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     {month}
                   </th>
                 ))}
               </tr>
-              <tr className="bg-indigo-100/80 text-indigo-950">
+              <tr
+                style={{
+                  backgroundColor: palette.tintHex,
+                  color: palette.primaryHex,
+                }}
+              >
                 {months.map((month) =>
                   [1, 2, 3, 4].map((weekNum) => (
                     <th
                       key={`${month}-w${weekNum}`}
-                      className="w-7 border border-slate-200 px-1 py-1 text-center text-[11px] font-bold tabular-nums"
+                      className="w-7 border px-1 py-1 text-center text-[11px] font-bold tabular-nums"
+                      style={{ borderColor: palette.borderHex }}
                     >
                       {weekNum}
                     </th>
@@ -278,7 +305,10 @@ export function AnnualPlanPreview({
                       <td className="border border-slate-200 px-3 py-2 font-medium text-slate-900">
                         {safeClean(row?.bab_atau_kegiatan)}
                       </td>
-                      <td className="border border-slate-200 px-2 py-2 text-center font-semibold tabular-nums text-indigo-900">
+                      <td
+                        className="border border-slate-200 px-2 py-2 text-center font-semibold tabular-nums"
+                        style={{ color: palette.primaryHex }}
+                      >
                         {safeClean(row?.kode_tp)}
                       </td>
                       <td className="border border-slate-200 px-2 py-2 text-center font-bold tabular-nums text-slate-900">
@@ -290,10 +320,16 @@ export function AnnualPlanPreview({
                           <td
                             key={`${month}-${wIdx}`}
                             className={`border border-slate-200 px-1 py-2 text-center tabular-nums ${
-                              val > 0
-                                ? 'bg-indigo-100 font-semibold text-indigo-800'
-                                : 'text-slate-300'
+                              val > 0 ? 'font-semibold' : 'text-slate-300'
                             }`}
+                            style={
+                              val > 0
+                                ? {
+                                    backgroundColor: palette.tintHex,
+                                    color: palette.primaryHex,
+                                  }
+                                : undefined
+                            }
                           >
                             {val > 0 ? val : '–'}
                           </td>
@@ -305,23 +341,32 @@ export function AnnualPlanPreview({
               )}
             </tbody>
             <tfoot>
-              <tr className="bg-emerald-50 font-bold text-emerald-950">
+              <tr
+                className="font-bold"
+                style={{
+                  backgroundColor: palette.tintHex,
+                  color: palette.primaryHex,
+                }}
+              >
                 <td
                   colSpan={3}
-                  className="border border-slate-200 px-3 py-2.5 text-right uppercase tracking-wide"
+                  className="border px-3 py-2.5 text-right uppercase tracking-wide"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   Total JP Semester {semester}
                 </td>
                 <td
                   data-testid={`promes-total-${semester.toLowerCase()}`}
-                  className="border border-slate-200 px-2 py-2.5 text-center tabular-nums text-indigo-950"
+                  className="border px-2 py-2.5 text-center tabular-nums"
+                  style={{ borderColor: palette.borderHex }}
                 >
                   {totalJp}
                 </td>
                 {weekTotals.map((val, idx) => (
                   <td
                     key={`${semester}-wt-${idx}`}
-                    className="border border-slate-200 px-1 py-2.5 text-center tabular-nums text-emerald-900"
+                    className="border px-1 py-2.5 text-center tabular-nums"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     {val > 0 ? val : ''}
                   </td>
@@ -377,6 +422,8 @@ export function AnnualPlanPreview({
               )}
             </div>
           </div>
+
+          <DocThemeColorPicker value={themeColor} onChange={setThemeColor} />
 
           <div className="flex flex-wrap items-center gap-2.5">
             <button
@@ -481,10 +528,17 @@ export function AnnualPlanPreview({
       {previewTab === 'atp' && (
         <article
           data-testid="annual-preview-atp"
+          data-doc-theme={themeColor}
           className="print-document-sheet space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
-          <header className="border-b-2 border-indigo-900 pb-4 text-center">
-            <h3 className="text-base font-bold tracking-tight text-indigo-900 sm:text-lg">
+          <header
+            className="border-b-2 pb-4 text-center"
+            style={{ borderBottomColor: palette.primaryHex }}
+          >
+            <h3
+              className="print-doc-title text-base font-bold tracking-tight sm:text-lg"
+              style={{ color: palette.primaryHex }}
+            >
               CAPAIAN PEMBELAJARAN, TUJUAN PEMBELAJARAN, DAN ALUR TUJUAN PEMBELAJARAN (CP–TP–ATP)
             </h3>
             <p className="mt-1 text-xs font-bold uppercase text-slate-900 sm:text-sm">
@@ -505,16 +559,34 @@ export function AnnualPlanPreview({
 
           {/* Kotak CP Semester Ganjil & Genap */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div className="rounded-xl border border-indigo-200 bg-indigo-50/45 p-4">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-indigo-900">
+            <div
+              className="rounded-xl border p-4"
+              style={{
+                backgroundColor: palette.tintHex,
+                borderColor: palette.borderHex,
+              }}
+            >
+              <h4
+                className="text-xs font-bold uppercase tracking-wide"
+                style={{ color: palette.primaryHex }}
+              >
                 Capaian Pembelajaran (CP) Semester Ganjil
               </h4>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
                 {safeClean(resDok?.cp_per_semester?.ganjil)}
               </p>
             </div>
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/45 p-4">
-              <h4 className="text-xs font-bold uppercase tracking-wide text-emerald-900">
+            <div
+              className="rounded-xl border p-4"
+              style={{
+                backgroundColor: palette.tintHex,
+                borderColor: palette.borderHex,
+              }}
+            >
+              <h4
+                className="text-xs font-bold uppercase tracking-wide"
+                style={{ color: palette.primaryHex }}
+              >
                 Capaian Pembelajaran (CP) Semester Genap
               </h4>
               <p className="mt-1.5 text-sm leading-relaxed text-slate-800">
@@ -524,35 +596,71 @@ export function AnnualPlanPreview({
           </div>
 
           {/* Tabel Lengkap Pemetaan ATP */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div
+            className="overflow-x-auto rounded-xl border"
+            style={{ borderColor: palette.borderHex }}
+          >
             <table className="w-full min-w-[860px] border-collapse bg-white text-xs sm:text-sm">
-              <thead className="bg-indigo-900 text-white">
+              <thead
+                data-testid="atp-table-head"
+                style={{
+                  backgroundColor: palette.primaryHex,
+                  color: '#FFFFFF',
+                }}
+              >
                 <tr>
-                  <th className="w-10 border border-indigo-800 px-2.5 py-2.5 text-center font-semibold">
+                  <th
+                    className="w-10 border px-2.5 py-2.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     No
                   </th>
-                  <th className="w-20 border border-indigo-800 px-2.5 py-2.5 text-center font-semibold">
+                  <th
+                    className="w-20 border px-2.5 py-2.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Kode TP
                   </th>
-                  <th className="w-24 border border-indigo-800 px-2.5 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-24 border px-2.5 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Semester
                   </th>
-                  <th className="w-40 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-40 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Bab
                   </th>
-                  <th className="w-28 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-28 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Elemen
                   </th>
-                  <th className="border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Tujuan Pembelajaran
                   </th>
-                  <th className="w-40 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-40 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Materi Pokok
                   </th>
-                  <th className="w-14 border border-indigo-800 px-2.5 py-2.5 text-center font-semibold">
+                  <th
+                    className="w-14 border px-2.5 py-2.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     JP
                   </th>
-                  <th className="w-44 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-44 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Dimensi Profil Lulusan
                   </th>
                 </tr>
@@ -573,7 +681,10 @@ export function AnnualPlanPreview({
                       <td className="border border-slate-200 px-2.5 py-2.5 text-center tabular-nums text-slate-600">
                         {idx + 1}
                       </td>
-                      <td className="border border-slate-200 px-2.5 py-2.5 text-center font-semibold tabular-nums text-indigo-900">
+                      <td
+                        className="border border-slate-200 px-2.5 py-2.5 text-center font-semibold tabular-nums"
+                        style={{ color: palette.primaryHex }}
+                      >
                         {safeClean(row?.kode_tp)}
                       </td>
                       <td className="border border-slate-200 px-2.5 py-2.5 text-slate-800">
@@ -602,20 +713,31 @@ export function AnnualPlanPreview({
                 )}
               </tbody>
               <tfoot>
-                <tr className="bg-emerald-50 font-bold text-emerald-950">
+                <tr
+                  className="font-bold"
+                  style={{
+                    backgroundColor: palette.tintHex,
+                    color: palette.primaryHex,
+                  }}
+                >
                   <td
                     colSpan={7}
-                    className="border border-slate-200 px-3 py-2.5 text-right uppercase tracking-wide"
+                    className="border px-3 py-2.5 text-right uppercase tracking-wide"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     Total Alokasi Waktu ATP (1 Tahun Ajaran)
                   </td>
                   <td
                     data-testid="atp-total-jp"
-                    className="border border-slate-200 px-2.5 py-2.5 text-center tabular-nums text-indigo-950"
+                    className="border px-2.5 py-2.5 text-center tabular-nums"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     {annualTotals.atpTotalJp} JP
                   </td>
-                  <td className="border border-slate-200 px-3 py-2.5" />
+                  <td
+                    className="border px-3 py-2.5"
+                    style={{ borderColor: palette.borderHex }}
+                  />
                 </tr>
               </tfoot>
             </table>
@@ -631,10 +753,17 @@ export function AnnualPlanPreview({
       {previewTab === 'prota' && (
         <article
           data-testid="annual-preview-prota"
+          data-doc-theme={themeColor}
           className="print-document-sheet space-y-6 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
-          <header className="border-b-2 border-indigo-900 pb-4 text-center">
-            <h3 className="text-base font-bold tracking-tight text-indigo-900 sm:text-lg">
+          <header
+            className="border-b-2 pb-4 text-center"
+            style={{ borderBottomColor: palette.primaryHex }}
+          >
+            <h3
+              className="print-doc-title text-base font-bold tracking-tight sm:text-lg"
+              style={{ color: palette.primaryHex }}
+            >
               PROGRAM TAHUNAN (PROTA)
             </h3>
             <p className="mt-1 text-xs font-bold uppercase text-slate-900 sm:text-sm">
@@ -653,29 +782,58 @@ export function AnnualPlanPreview({
             )}
           </header>
 
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div
+            className="overflow-x-auto rounded-xl border"
+            style={{ borderColor: palette.borderHex }}
+          >
             <table className="w-full min-w-[720px] border-collapse bg-white text-xs sm:text-sm">
-              <thead className="bg-indigo-900 text-white">
+              <thead
+                style={{
+                  backgroundColor: palette.primaryHex,
+                  color: '#FFFFFF',
+                }}
+              >
                 <tr>
-                  <th className="w-10 border border-indigo-800 px-2.5 py-2.5 text-center font-semibold">
+                  <th
+                    className="w-10 border px-2.5 py-2.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     No
                   </th>
-                  <th className="w-24 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-24 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Semester
                   </th>
-                  <th className="w-48 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-48 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Bab / Kegiatan
                   </th>
-                  <th className="w-28 border border-indigo-800 px-2.5 py-2.5 text-center font-semibold">
+                  <th
+                    className="w-28 border px-2.5 py-2.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Kode TP
                   </th>
-                  <th className="border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Ringkasan Materi
                   </th>
-                  <th className="w-24 border border-indigo-800 px-2.5 py-2.5 text-center font-semibold">
+                  <th
+                    className="w-24 border px-2.5 py-2.5 text-center font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Alokasi JP
                   </th>
-                  <th className="w-40 border border-indigo-800 px-3 py-2.5 text-left font-semibold">
+                  <th
+                    className="w-40 border px-3 py-2.5 text-left font-semibold"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Keterangan
                   </th>
                 </tr>
@@ -686,13 +844,19 @@ export function AnnualPlanPreview({
                     <td className="border border-slate-200 px-2.5 py-2.5 text-center tabular-nums text-slate-600">
                       {idx + 1}
                     </td>
-                    <td className="border border-slate-200 px-3 py-2.5 font-medium text-indigo-900">
+                    <td
+                      className="border border-slate-200 px-3 py-2.5 font-medium"
+                      style={{ color: palette.primaryHex }}
+                    >
                       Ganjil
                     </td>
                     <td className="border border-slate-200 px-3 py-2.5 font-semibold text-slate-900">
                       {safeClean(row?.bab)}
                     </td>
-                    <td className="border border-slate-200 px-2.5 py-2.5 text-center font-semibold tabular-nums text-indigo-900">
+                    <td
+                      className="border border-slate-200 px-2.5 py-2.5 text-center font-semibold tabular-nums"
+                      style={{ color: palette.primaryHex }}
+                    >
                       {safeClean(row?.kode_tp_terkait)}
                     </td>
                     <td className="border border-slate-200 px-3 py-2.5 leading-relaxed text-slate-800">
@@ -707,17 +871,31 @@ export function AnnualPlanPreview({
                   </tr>
                 ))}
 
-                <tr className="bg-indigo-50/90 font-bold text-indigo-950">
-                  <td colSpan={5} className="border border-slate-200 px-3 py-2.5 text-right">
+                <tr
+                  className="font-bold"
+                  style={{
+                    backgroundColor: palette.tintHex,
+                    color: palette.primaryHex,
+                  }}
+                >
+                  <td
+                    colSpan={5}
+                    className="border px-3 py-2.5 text-right"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Subtotal JP Semester Ganjil
                   </td>
                   <td
                     data-testid="prota-subtotal-ganjil"
-                    className="border border-slate-200 px-2.5 py-2.5 text-center tabular-nums"
+                    className="border px-2.5 py-2.5 text-center tabular-nums"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     {annualTotals.protaGanjilJp} JP
                   </td>
-                  <td className="border border-slate-200 px-3 py-2.5" />
+                  <td
+                    className="border px-3 py-2.5"
+                    style={{ borderColor: palette.borderHex }}
+                  />
                 </tr>
 
                 {protaGenap.map((row, idx) => (
@@ -725,13 +903,19 @@ export function AnnualPlanPreview({
                     <td className="border border-slate-200 px-2.5 py-2.5 text-center tabular-nums text-slate-600">
                       {protaGanjil.length + idx + 1}
                     </td>
-                    <td className="border border-slate-200 px-3 py-2.5 font-medium text-emerald-800">
+                    <td
+                      className="border border-slate-200 px-3 py-2.5 font-medium"
+                      style={{ color: palette.primaryHex }}
+                    >
                       Genap
                     </td>
                     <td className="border border-slate-200 px-3 py-2.5 font-semibold text-slate-900">
                       {safeClean(row?.bab)}
                     </td>
-                    <td className="border border-slate-200 px-2.5 py-2.5 text-center font-semibold tabular-nums text-indigo-900">
+                    <td
+                      className="border border-slate-200 px-2.5 py-2.5 text-center font-semibold tabular-nums"
+                      style={{ color: palette.primaryHex }}
+                    >
                       {safeClean(row?.kode_tp_terkait)}
                     </td>
                     <td className="border border-slate-200 px-3 py-2.5 leading-relaxed text-slate-800">
@@ -746,34 +930,59 @@ export function AnnualPlanPreview({
                   </tr>
                 ))}
 
-                <tr className="bg-indigo-50/90 font-bold text-indigo-950">
-                  <td colSpan={5} className="border border-slate-200 px-3 py-2.5 text-right">
+                <tr
+                  className="font-bold"
+                  style={{
+                    backgroundColor: palette.tintHex,
+                    color: palette.primaryHex,
+                  }}
+                >
+                  <td
+                    colSpan={5}
+                    className="border px-3 py-2.5 text-right"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     Subtotal JP Semester Genap
                   </td>
                   <td
                     data-testid="prota-subtotal-genap"
-                    className="border border-slate-200 px-2.5 py-2.5 text-center tabular-nums"
+                    className="border px-2.5 py-2.5 text-center tabular-nums"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     {annualTotals.protaGenapJp} JP
                   </td>
-                  <td className="border border-slate-200 px-3 py-2.5" />
+                  <td
+                    className="border px-3 py-2.5"
+                    style={{ borderColor: palette.borderHex }}
+                  />
                 </tr>
               </tbody>
               <tfoot>
-                <tr className="bg-emerald-50 font-bold text-emerald-950">
+                <tr
+                  className="font-bold"
+                  style={{
+                    backgroundColor: palette.tintHex,
+                    color: palette.primaryHex,
+                  }}
+                >
                   <td
                     colSpan={5}
-                    className="border border-slate-200 px-3 py-3 text-right uppercase tracking-wide"
+                    className="border px-3 py-3 text-right uppercase tracking-wide"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     Total JP 1 Tahun Ajaran
                   </td>
                   <td
                     data-testid="prota-total-tahun"
-                    className="border border-slate-200 px-2.5 py-3 text-center tabular-nums text-indigo-950"
+                    className="border px-2.5 py-3 text-center tabular-nums"
+                    style={{ borderColor: palette.borderHex }}
                   >
                     {annualTotals.protaTotalJp} JP
                   </td>
-                  <td className="border border-slate-200 px-3 py-3" />
+                  <td
+                    className="border px-3 py-3"
+                    style={{ borderColor: palette.borderHex }}
+                  />
                 </tr>
               </tfoot>
             </table>
@@ -789,6 +998,7 @@ export function AnnualPlanPreview({
       {previewTab === 'promes' && (
         <article
           data-testid="annual-preview-promes"
+          data-doc-theme={themeColor}
           className="print-document-sheet space-y-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8"
         >
           {renderPromesMatrix(

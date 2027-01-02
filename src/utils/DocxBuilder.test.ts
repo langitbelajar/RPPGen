@@ -473,5 +473,54 @@ test('DocxBuilder prioritizes kerangka_bab.cp_fokus_bab, strips LaTeX $, and alw
   assert.equal(xml.includes('Jelaskan arti gradien pada grafik.'), true);
 });
 
+test('DocxBuilder enforces Times New Roman 11pt/14pt, Single 1.0 (0 before/after), and dynamic 5-color theme', async () => {
+  const header = makeSampleHeader();
+  const m1 = makeSampleMeeting(1, 1);
+
+  const redBuf = await Packer.toBuffer(
+    buildFullChapterRppmDocument(header, [m1], 'red'),
+  );
+  const redXml = extractDocxDocumentXml(redBuf);
+
+  assert.equal(redXml.includes('Times New Roman'), true);
+  assert.equal(redXml.includes('Calibri'), false);
+  assert.equal(redXml.includes('Arial'), false);
+
+  const sizes = [...redXml.matchAll(/w:sz w:val="(\d+)"/g)].map((m) => m[1]);
+  assert.ok(sizes.length > 10, 'Expected explicit font size tags in RPPM XML');
+  for (const sz of sizes) {
+    assert.ok(
+      sz === '22' || sz === '28',
+      `Unexpected font size w:sz=${sz} in RPPM DOCX (only 22 and 28 allowed)`,
+    );
+  }
+  assert.ok(sizes.includes('28'), 'RPPM title should use 14pt (28)');
+  assert.ok(sizes.includes('22'), 'RPPM body should use 11pt (22)');
+
+  const spacings = [...redXml.matchAll(/<w:spacing\b([^/>]*)\/>/g)].map((m) => m[1]);
+  assert.ok(spacings.length > 10, 'Expected explicit w:spacing tags in RPPM XML');
+  for (const attrs of spacings) {
+    assert.ok(
+      attrs.includes('w:before="0"') &&
+        attrs.includes('w:after="0"') &&
+        attrs.includes('w:line="240"'),
+      `Non-uniform spacing found in RPPM DOCX: <w:spacing${attrs}/>`,
+    );
+  }
+
+  assert.equal(redXml.includes('991B1B'), true);
+  assert.equal(redXml.includes('FEF2F2'), true);
+  assert.equal(redXml.includes('FCA5A5'), true);
+  assert.equal(redXml.includes('1E3A8A'), false);
+
+  const lkmOrangeBuf = await Packer.toBuffer(
+    buildLkmOnlyDocument(header, [m1], 'dark_orange'),
+  );
+  const lkmOrangeXml = extractDocxDocumentXml(lkmOrangeBuf);
+  assert.equal(lkmOrangeXml.includes('C2410C'), true);
+  assert.equal(lkmOrangeXml.includes('FFF7ED'), true);
+  assert.equal(lkmOrangeXml.includes('1E3A8A'), false);
+});
+
 
 

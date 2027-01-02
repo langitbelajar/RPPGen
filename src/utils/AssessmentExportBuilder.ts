@@ -34,24 +34,23 @@ import {
   stripLatexDollar,
 } from './helpers';
 
-const FONT_NAME = 'Calibri';
-const BODY_SIZE = 21; // 10.5pt
-const SMALL_SIZE = 19; // 9.5pt
-const TABLE_SIZE = 18; // 9pt
-const TITLE_SIZE = 26; // 13pt
-const SUBTITLE_SIZE = 21; // 10.5pt
-
-const NAVY_HEX = '1E3A8A';
-const NAVY_SOFT_HEX = 'E8EEF9';
-const INDIGO_CELL_HEX = 'EEF2FF';
-const EMERALD_SOFT_HEX = 'ECFDF5';
-const AMBER_SOFT_HEX = 'FFFBEB';
-const ROSE_SOFT_HEX = 'FFF1F2';
-const SLATE_HEADER_HEX = 'F1F5F9';
-const SLATE_STIMULUS_HEX = 'F8FAFC';
-const BORDER_HEX = 'CBD5E1';
-const TEXT_DARK = '0F172A';
-const TEXT_MUTED = '475569';
+import {
+  DOCX_CELL_MARGINS,
+  DOCX_DEFAULT_STYLES,
+  DOCX_FONT,
+  DOCX_NO_BORDERS,
+  DOCX_SIZE_BODY,
+  DOCX_SIZE_TITLE,
+  DOCX_SPACING,
+  DOCX_TABLE_NO_BORDERS,
+  DOCX_TEXT_BLACK,
+  DOCX_TEXT_MUTED,
+  getDocThemePalette,
+  makeSpacerParagraph,
+  makeThemedBorders,
+  type DocThemeColor,
+  type DocThemePalette,
+} from './docxStyleConfig';
 
 // A4 dimensions in twips (1 mm = 56.6929 twips)
 const A4_PORTRAIT_WIDTH = 11906;
@@ -60,27 +59,6 @@ const A4_LANDSCAPE_WIDTH = 16838;
 const A4_LANDSCAPE_HEIGHT = 11906;
 const MARGIN_LANDSCAPE = 850; // ~1.5 cm
 const MARGIN_PORTRAIT = 1020; // ~1.8 cm
-
-const THIN_BORDERS = {
-  top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-} as const;
-
-const NO_BORDERS = {
-  top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-} as const;
-
-const CELL_MARGINS = {
-  top: 75,
-  bottom: 75,
-  left: 110,
-  right: 110,
-} as const;
 
 const DEFAULT_PETUNJUK_UMUM: readonly string[] = [
   'Berdoalah terlebih dahulu sebelum mulai mengerjakan soal asesmen.',
@@ -165,23 +143,27 @@ function textRun(
 ): TextRun {
   return new TextRun({
     text,
-    font: FONT_NAME,
-    size: options?.size ?? BODY_SIZE,
+    font: DOCX_FONT,
+    size: options?.size ?? DOCX_SIZE_BODY,
     bold: options?.bold ?? false,
     italics: options?.italics ?? false,
     underline: options?.underline ? { type: UnderlineType.SINGLE } : undefined,
-    color: options?.color ?? TEXT_DARK,
+    color: options?.color ?? DOCX_TEXT_BLACK,
   });
 }
 
 function makeCell(
   children: Paragraph[],
+  theme: DocThemePalette,
   options?: {
     widthPct?: number;
     shading?: string;
-    borders?: typeof THIN_BORDERS | typeof NO_BORDERS;
+    borderless?: boolean;
     columnSpan?: number;
-    verticalAlign?: typeof VerticalAlign.TOP | typeof VerticalAlign.CENTER | typeof VerticalAlign.BOTTOM;
+    verticalAlign?:
+      | typeof VerticalAlign.TOP
+      | typeof VerticalAlign.CENTER
+      | typeof VerticalAlign.BOTTOM;
   },
 ): TableCell {
   return new TableCell({
@@ -193,20 +175,16 @@ function makeCell(
     shading: options?.shading
       ? { type: ShadingType.CLEAR, color: 'auto', fill: options.shading }
       : undefined,
-    borders: options?.borders ?? THIN_BORDERS,
-    margins: CELL_MARGINS,
+    borders: options?.borderless ? DOCX_NO_BORDERS : makeThemedBorders(theme),
+    margins: DOCX_CELL_MARGINS,
     children,
   });
 }
 
-function levelShading(level: string): string {
-  const norm = normalizeCognitiveLevel(level);
-  if (norm === 'HOTS') return ROSE_SOFT_HEX;
-  if (norm === 'MOTS') return AMBER_SOFT_HEX;
-  return EMERALD_SOFT_HEX;
-}
-
-function buildWordSignatureBlock(pkg: FullAssessmentPackage): Table {
+function buildWordSignatureBlock(
+  pkg: FullAssessmentPackage,
+  theme: DocThemePalette,
+): Table {
   const ctx = resolvePackageContext(pkg);
   const principalNip = formatNipDisplay(
     ctx.id.principal_nip_type,
@@ -216,78 +194,71 @@ function buildWordSignatureBlock(pkg: FullAssessmentPackage): Table {
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: {
-      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-    },
+    borders: DOCX_TABLE_NO_BORDERS,
     rows: [
       new TableRow({
         children: [
           makeCell(
             [
               new Paragraph({
-                spacing: { after: 30 },
-                children: [textRun('Mengetahui,', { size: SMALL_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun('Mengetahui,')],
               }),
               new Paragraph({
-                spacing: { after: 110 },
-                children: [textRun('Kepala Sekolah,', { size: SMALL_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun('Kepala Sekolah,')],
               }),
-              new Paragraph({ children: [textRun(' ', { size: SMALL_SIZE })] }),
-              new Paragraph({ children: [textRun(' ', { size: SMALL_SIZE })] }),
-              new Paragraph({ children: [textRun(' ', { size: SMALL_SIZE })] }),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
               new Paragraph({
-                spacing: { after: 25 },
+                spacing: { ...DOCX_SPACING },
                 children: [
                   textRun(safeText(ctx.id.principal_name), {
                     bold: true,
                     underline: true,
-                    size: SMALL_SIZE,
                   }),
                 ],
               }),
               new Paragraph({
-                children: [textRun(principalNip, { size: TABLE_SIZE, color: TEXT_MUTED })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun(principalNip, { color: DOCX_TEXT_MUTED })],
               }),
             ],
-            { widthPct: 50, borders: NO_BORDERS },
+            theme,
+            { widthPct: 50, borderless: true },
           ),
           makeCell(
             [
               new Paragraph({
-                spacing: { after: 30 },
+                spacing: { ...DOCX_SPACING },
                 children: [
-                  textRun(ctx.tanggalDibuat || '..........................., ...................', {
-                    size: SMALL_SIZE,
-                  }),
+                  textRun(ctx.tanggalDibuat || '..........................., ...................'),
                 ],
               }),
               new Paragraph({
-                spacing: { after: 110 },
-                children: [textRun('Guru Mata Pelajaran,', { size: SMALL_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun('Guru Mata Pelajaran,')],
               }),
-              new Paragraph({ children: [textRun(' ', { size: SMALL_SIZE })] }),
-              new Paragraph({ children: [textRun(' ', { size: SMALL_SIZE })] }),
-              new Paragraph({ children: [textRun(' ', { size: SMALL_SIZE })] }),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
               new Paragraph({
-                spacing: { after: 25 },
+                spacing: { ...DOCX_SPACING },
                 children: [
                   textRun(safeText(ctx.id.full_name), {
                     bold: true,
                     underline: true,
-                    size: SMALL_SIZE,
                   }),
                 ],
               }),
               new Paragraph({
-                children: [textRun(teacherNip, { size: TABLE_SIZE, color: TEXT_MUTED })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun(teacherNip, { color: DOCX_TEXT_MUTED })],
               }),
             ],
-            { widthPct: 50, borders: NO_BORDERS },
+            theme,
+            { widthPct: 50, borderless: true },
           ),
         ],
       }),
@@ -297,6 +268,7 @@ function buildWordSignatureBlock(pkg: FullAssessmentPackage): Table {
 
 function buildCompactIdentityTable(
   pairs: Array<[string, string]>,
+  theme: DocThemePalette,
 ): Table {
   const rows: TableRow[] = [];
   for (let i = 0; i < pairs.length; i += 2) {
@@ -308,35 +280,41 @@ function buildCompactIdentityTable(
           makeCell(
             [
               new Paragraph({
-                children: [textRun(left[0], { bold: true, size: TABLE_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun(left[0], { bold: true })],
               }),
             ],
-            { widthPct: 18, shading: SLATE_HEADER_HEX },
+            theme,
+            { widthPct: 18, shading: theme.tint },
           ),
           makeCell(
             [
               new Paragraph({
-                children: [textRun(left[1], { size: TABLE_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun(left[1])],
               }),
             ],
+            theme,
             { widthPct: 32 },
           ),
           makeCell(
             [
               new Paragraph({
-                children: [
-                  textRun(right ? right[0] : '', { bold: true, size: TABLE_SIZE }),
-                ],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun(right ? right[0] : '', { bold: true })],
               }),
             ],
-            { widthPct: 18, shading: right ? SLATE_HEADER_HEX : undefined },
+            theme,
+            { widthPct: 18, shading: right ? theme.tint : undefined },
           ),
           makeCell(
             [
               new Paragraph({
-                children: [textRun(right ? right[1] : '', { size: TABLE_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [textRun(right ? right[1] : '')],
               }),
             ],
+            theme,
             { widthPct: 32 },
           ),
         ],
@@ -353,7 +331,10 @@ function buildCompactIdentityTable(
  * SECTION 1 (A4 LANDSCAPE): KISI-KISI ASESMEN BERBASIS ANALISIS
  * ============================================================================ */
 
-function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
+function buildKisiKisiSection(
+  pkg: FullAssessmentPackage,
+  theme: DocThemePalette,
+): ISectionOptions {
   const ctx = resolvePackageContext(pkg);
   const teacherNip = formatNipDisplay(ctx.id.nip_type, ctx.id.nip);
   const proporsiText = `LOTS ${ctx.rekap.lots_count} (${ctx.rekap.lots_pct}%) · MOTS ${ctx.rekap.mots_count} (${ctx.rekap.mots_pct}%) · HOTS ${ctx.rekap.hots_count} (${ctx.rekap.hots_pct}%)`;
@@ -383,13 +364,13 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
   const cpParagraphs: FileChild[] =
     ctx.cpText && ctx.cpText !== '-'
       ? [
+          makeSpacerParagraph(),
           new Paragraph({
-            spacing: { before: 110, after: 40 },
+            spacing: { ...DOCX_SPACING },
             children: [
               textRun('Capaian Pembelajaran (CP):', {
                 bold: true,
-                size: SMALL_SIZE,
-                color: NAVY_HEX,
+                color: theme.primary,
               }),
             ],
           }),
@@ -402,24 +383,12 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
               const runs =
                 colonIdx > 0 && colonIdx <= 42
                   ? [
-                      textRun(`${line.slice(0, colonIdx + 1)} `, {
-                        bold: true,
-                        size: SMALL_SIZE,
-                        color: TEXT_DARK,
-                      }),
-                      textRun(line.slice(colonIdx + 1).trim(), {
-                        size: SMALL_SIZE,
-                        color: TEXT_DARK,
-                      }),
+                      textRun(`${line.slice(0, colonIdx + 1)} `, { bold: true }),
+                      textRun(line.slice(colonIdx + 1).trim()),
                     ]
-                  : [
-                      textRun(line, {
-                        size: SMALL_SIZE,
-                        color: TEXT_DARK,
-                      }),
-                    ];
+                  : [textRun(line)];
               return new Paragraph({
-                spacing: { after: 35 },
+                spacing: { ...DOCX_SPACING },
                 children: runs,
               });
             }),
@@ -429,32 +398,32 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
   const children: FileChild[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 40 },
+      spacing: { ...DOCX_SPACING },
       children: [
         textRun('KISI-KISI ASESMEN BERBASIS ANALISIS', {
           bold: true,
-          size: TITLE_SIZE,
-          color: NAVY_HEX,
+          size: DOCX_SIZE_TITLE,
+          color: theme.primary,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 140 },
+      spacing: { ...DOCX_SPACING },
       border: {
-        bottom: { style: BorderStyle.DOUBLE, size: 8, color: NAVY_HEX },
+        bottom: { style: BorderStyle.DOUBLE, size: 8, color: theme.primary },
       },
       children: [
         textRun(`${ctx.jenisAsesmen.toUpperCase()} — ${ctx.subjectArea.toUpperCase()} (${ctx.bab.toUpperCase()})`, {
           bold: true,
-          size: SUBTITLE_SIZE,
-          color: TEXT_DARK,
+          color: DOCX_TEXT_BLACK,
         }),
       ],
     }),
-    buildCompactIdentityTable(identityPairs),
+    makeSpacerParagraph(),
+    buildCompactIdentityTable(identityPairs, theme),
     ...cpParagraphs,
-    new Paragraph({ spacing: { before: 120, after: 60 }, children: [] }),
+    makeSpacerParagraph(),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
@@ -474,18 +443,19 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
               [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     textRun(String(heading), {
                       bold: true,
-                      size: TABLE_SIZE,
-                      color: 'FFFFFF',
+                      color: theme.textOnPrimary,
                     }),
                   ],
                 }),
               ],
+              theme,
               {
                 widthPct: Number(pct),
-                shading: NAVY_HEX,
+                shading: theme.primary,
                 verticalAlign: VerticalAlign.CENTER,
               },
             ),
@@ -502,89 +472,84 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
                     [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [
-                          textRun(String(row.nomor_soal ?? idx + 1), {
-                            bold: true,
-                            size: TABLE_SIZE,
-                          }),
-                        ],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(String(row.nomor_soal ?? idx + 1), { bold: true })],
                       }),
                     ],
+                    theme,
                     { widthPct: 4 },
                   ),
                   makeCell(
                     [
                       new Paragraph({
-                        children: [
-                          textRun(safeText(row.tujuan_pembelajaran), { size: TABLE_SIZE }),
-                        ],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(safeText(row.tujuan_pembelajaran))],
                       }),
                     ],
+                    theme,
                     { widthPct: 20 },
                   ),
                   makeCell(
                     [
                       new Paragraph({
-                        children: [textRun(safeText(row.materi_pokok), { size: TABLE_SIZE })],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(safeText(row.materi_pokok))],
                       }),
                     ],
+                    theme,
                     { widthPct: 13 },
                   ),
                   makeCell(
                     [
                       new Paragraph({
-                        children: [
-                          textRun(safeText(row.jenis_stimulus), { size: TABLE_SIZE }),
-                        ],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(safeText(row.jenis_stimulus))],
                       }),
                     ],
+                    theme,
                     { widthPct: 13 },
                   ),
                   makeCell(
                     [
                       new Paragraph({
-                        children: [
-                          textRun(safeText(row.indikator_soal), { size: TABLE_SIZE }),
-                        ],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(safeText(row.indikator_soal))],
                       }),
                     ],
+                    theme,
                     { widthPct: 22 },
                   ),
                   makeCell(
                     [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [
-                          textRun(lvlText, {
-                            bold: true,
-                            size: TABLE_SIZE,
-                          }),
-                        ],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(lvlText, { bold: true })],
                       }),
                     ],
-                    { widthPct: 10, shading: levelShading(lvl) },
+                    theme,
+                    { widthPct: 10, shading: theme.tint },
                   ),
                   makeCell(
                     [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [textRun(safeText(row.bentuk_soal), { size: TABLE_SIZE })],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(safeText(row.bentuk_soal))],
                       }),
                     ],
+                    theme,
                     { widthPct: 11 },
                   ),
                   makeCell(
                     [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [
-                          textRun(String(Number(row.bobot_skor) || 0), {
-                            bold: true,
-                            size: TABLE_SIZE,
-                          }),
-                        ],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun(String(Number(row.bobot_skor) || 0), { bold: true })],
                       }),
                     ],
+                    theme,
                     { widthPct: 7 },
                   ),
                 ],
@@ -597,9 +562,11 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
                     [
                       new Paragraph({
                         alignment: AlignmentType.CENTER,
-                        children: [textRun('Belum ada butir kisi-kisi.', { size: TABLE_SIZE })],
+                        spacing: { ...DOCX_SPACING },
+                        children: [textRun('Belum ada butir kisi-kisi.')],
                       }),
                     ],
+                    theme,
                     { columnSpan: 8 },
                   ),
                 ],
@@ -610,30 +577,33 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     textRun(
                       `REKAP PROPORSI (${ctx.rekap.total_soal} Soal: ${ctx.rekap.jumlah_pg} PG + ${ctx.rekap.jumlah_uraian} Uraian) — ${proporsiText}`,
-                      { bold: true, size: TABLE_SIZE, color: NAVY_HEX },
+                      { bold: true, color: DOCX_TEXT_BLACK },
                     ),
                   ],
                 }),
               ],
-              { columnSpan: 7, shading: NAVY_SOFT_HEX },
+              theme,
+              { columnSpan: 7, shading: theme.tint },
             ),
             makeCell(
               [
                 new Paragraph({
                   alignment: AlignmentType.CENTER,
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     textRun(String(ctx.rekap.skor_maksimal), {
                       bold: true,
-                      size: TABLE_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.primary,
                     }),
                   ],
                 }),
               ],
-              { shading: NAVY_SOFT_HEX },
+              theme,
+              { shading: theme.tint },
             ),
           ],
         }),
@@ -642,10 +612,7 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
   ];
 
   if (!ctx.isAnonymous) {
-    children.push(
-      new Paragraph({ spacing: { before: 220, after: 40 }, children: [] }),
-      buildWordSignatureBlock(pkg),
-    );
+    children.push(makeSpacerParagraph(), buildWordSignatureBlock(pkg, theme));
   }
 
   return {
@@ -672,7 +639,7 @@ function buildKisiKisiSection(pkg: FullAssessmentPackage): ISectionOptions {
  * SECTION 2 (A4 PORTRAIT): NASKAH SOAL ASESMEN (SIAP CETAK MURID)
  * ============================================================================ */
 
-function buildStimulusBox(stimulus: string): Table {
+function buildStimulusBox(stimulus: string, theme: DocThemePalette): Table {
   const lines = stimulus
     .split(/\r?\n/)
     .map((line) => line.trim())
@@ -686,18 +653,20 @@ function buildStimulusBox(stimulus: string): Table {
           makeCell(
             lines.length > 0
               ? lines.map(
-                  (line, idx) =>
+                  (line) =>
                     new Paragraph({
-                      spacing: { after: idx === lines.length - 1 ? 20 : 50 },
-                      children: [textRun(line, { size: SMALL_SIZE })],
+                      spacing: { ...DOCX_SPACING },
+                      children: [textRun(line)],
                     }),
                 )
               : [
                   new Paragraph({
-                    children: [textRun(stimulus, { size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [textRun(stimulus)],
                   }),
                 ],
-            { widthPct: 100, shading: SLATE_STIMULUS_HEX },
+            theme,
+            { widthPct: 100, shading: theme.tint },
           ),
         ],
       }),
@@ -705,7 +674,10 @@ function buildStimulusBox(stimulus: string): Table {
   });
 }
 
-function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
+function buildExamPaperSection(
+  pkg: FullAssessmentPackage,
+  theme: DocThemePalette,
+): ISectionOptions {
   const ctx = resolvePackageContext(pkg);
   const pgItems = pkg.items.filter((it) => !isEssayFormat(it.bentuk_soal));
   const essayItems = pkg.items.filter((it) => isEssayFormat(it.bentuk_soal));
@@ -716,12 +688,11 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
     children.push(
       new Paragraph({
         alignment: AlignmentType.CENTER,
-        spacing: { after: 30 },
+        spacing: { ...DOCX_SPACING },
         children: [
           textRun(safeText(ctx.id.school_name).toUpperCase(), {
             bold: true,
-            size: SUBTITLE_SIZE,
-            color: TEXT_DARK,
+            color: DOCX_TEXT_BLACK,
           }),
         ],
       }),
@@ -731,28 +702,29 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
   children.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 35 },
+      spacing: { ...DOCX_SPACING },
       children: [
         textRun(ctx.jenisAsesmen.toUpperCase(), {
           bold: true,
-          size: TITLE_SIZE,
-          color: NAVY_HEX,
+          size: DOCX_SIZE_TITLE,
+          color: theme.primary,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 150 },
+      spacing: { ...DOCX_SPACING },
       border: {
-        bottom: { style: BorderStyle.DOUBLE, size: 8, color: NAVY_HEX },
+        bottom: { style: BorderStyle.DOUBLE, size: 8, color: theme.primary },
       },
       children: [
         textRun(
           `MATA PELAJARAN: ${ctx.subjectArea.toUpperCase()} • ${ctx.kelas.toUpperCase()} (FASE ${ctx.fase}) • TAHUN AJARAN ${ctx.tahunAjaran}`,
-          { bold: true, size: SMALL_SIZE, color: TEXT_DARK },
+          { bold: true, color: DOCX_TEXT_BLACK },
         ),
       ],
     }),
+    makeSpacerParagraph(),
   );
 
   // Kotak Identitas Pengerjaan Murid
@@ -765,25 +737,27 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    textRun('Nama Murid: ', { bold: true, size: SMALL_SIZE }),
-                    textRun('....................................................', {
-                      size: SMALL_SIZE,
-                    }),
+                    textRun('Nama Murid: ', { bold: true }),
+                    textRun('....................................................'),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 55 },
             ),
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    textRun('Mata Pelajaran: ', { bold: true, size: SMALL_SIZE }),
-                    textRun(ctx.subjectArea, { size: SMALL_SIZE }),
+                    textRun('Mata Pelajaran: ', { bold: true }),
+                    textRun(ctx.subjectArea),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 45 },
             ),
           ],
@@ -793,25 +767,27 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    textRun('Kelas / No. Absen: ', { bold: true, size: SMALL_SIZE }),
-                    textRun('........................................', {
-                      size: SMALL_SIZE,
-                    }),
+                    textRun('Kelas / No. Absen: ', { bold: true }),
+                    textRun('........................................'),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 55 },
             ),
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    textRun('Alokasi Waktu: ', { bold: true, size: SMALL_SIZE }),
-                    textRun(ctx.alokasiWaktu, { size: SMALL_SIZE }),
+                    textRun('Alokasi Waktu: ', { bold: true }),
+                    textRun(ctx.alokasiWaktu),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 45 },
             ),
           ],
@@ -821,25 +797,27 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    textRun('Bab / Lingkup Materi: ', { bold: true, size: SMALL_SIZE }),
-                    textRun(ctx.bab, { size: SMALL_SIZE }),
+                    textRun('Bab / Lingkup Materi: ', { bold: true }),
+                    textRun(ctx.bab),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 55 },
             ),
             makeCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    textRun('Semester / Tahun: ', { bold: true, size: SMALL_SIZE }),
-                    textRun(`Semester ${ctx.semester} / ${ctx.tahunAjaran}`, {
-                      size: SMALL_SIZE,
-                    }),
+                    textRun('Semester / Tahun: ', { bold: true }),
+                    textRun(`Semester ${ctx.semester} / ${ctx.tahunAjaran}`),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 45 },
             ),
           ],
@@ -850,18 +828,19 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
 
   // Petunjuk Umum
   children.push(
+    makeSpacerParagraph(),
     new Paragraph({
-      spacing: { before: 150, after: 55 },
-      children: [textRun('PETUNJUK UMUM:', { bold: true, size: SMALL_SIZE, color: NAVY_HEX })],
+      spacing: { ...DOCX_SPACING },
+      children: [textRun('PETUNJUK UMUM:', { bold: true, color: theme.primary })],
     }),
     ...ctx.petunjukUmum.map(
       (step, idx) =>
         new Paragraph({
-          spacing: { after: 35 },
+          spacing: { ...DOCX_SPACING },
           indent: { left: 280, hanging: 220 },
           children: [
-            textRun(`${idx + 1}. `, { bold: true, size: SMALL_SIZE }),
-            textRun(step, { size: SMALL_SIZE }),
+            textRun(`${idx + 1}. `, { bold: true }),
+            textRun(step),
           ],
         }),
     ),
@@ -870,14 +849,14 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
   // I. PILIHAN GANDA
   if (pgItems.length > 0) {
     children.push(
+      makeSpacerParagraph(),
       new Paragraph({
-        spacing: { before: 200, after: 80 },
-        shading: { type: ShadingType.CLEAR, color: 'auto', fill: NAVY_SOFT_HEX },
+        spacing: { ...DOCX_SPACING },
+        shading: { type: ShadingType.CLEAR, color: 'auto', fill: theme.tint },
         children: [
           textRun('  I. PILIHAN GANDA — Pilihlah satu jawaban yang paling tepat (A, B, C, atau D)!', {
             bold: true,
-            size: BODY_SIZE,
-            color: NAVY_HEX,
+            color: theme.primary,
           }),
         ],
       }),
@@ -886,29 +865,29 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
     pgItems.forEach((item, idx) => {
       const num = item.nomor_soal || idx + 1;
       const stimulusText = safeText(item.stimulus, '');
+      children.push(makeSpacerParagraph());
       if (stimulusText && stimulusText !== '-') {
         children.push(
           new Paragraph({
-            spacing: { before: 120, after: 40 },
+            spacing: { ...DOCX_SPACING },
             children: [
               textRun(`Bacalah stimulus berikut untuk menjawab soal nomor ${num}:`, {
                 italics: true,
-                size: TABLE_SIZE,
-                color: TEXT_MUTED,
+                color: DOCX_TEXT_MUTED,
               }),
             ],
           }),
-          buildStimulusBox(stimulusText),
+          buildStimulusBox(stimulusText, theme),
         );
       }
 
       children.push(
         new Paragraph({
-          spacing: { before: 70, after: 45 },
+          spacing: { ...DOCX_SPACING },
           indent: { left: 300, hanging: 260 },
           children: [
-            textRun(`${num}. `, { bold: true, size: BODY_SIZE }),
-            textRun(cleanItem(safeText(item.pertanyaan)), { size: BODY_SIZE }),
+            textRun(`${num}. `, { bold: true }),
+            textRun(cleanItem(safeText(item.pertanyaan))),
           ],
         }),
       );
@@ -919,11 +898,11 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
         if (val && val !== '-') {
           children.push(
             new Paragraph({
-              spacing: { after: 28 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 520, hanging: 240 },
               children: [
-                textRun(`${key}. `, { bold: true, size: SMALL_SIZE }),
-                textRun(cleanItem(val), { size: SMALL_SIZE }),
+                textRun(`${key}. `, { bold: true }),
+                textRun(cleanItem(val)),
               ],
             }),
           );
@@ -935,14 +914,14 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
   // II. URAIAN
   if (essayItems.length > 0) {
     children.push(
+      makeSpacerParagraph(),
       new Paragraph({
-        spacing: { before: 220, after: 80 },
-        shading: { type: ShadingType.CLEAR, color: 'auto', fill: NAVY_SOFT_HEX },
+        spacing: { ...DOCX_SPACING },
+        shading: { type: ShadingType.CLEAR, color: 'auto', fill: theme.tint },
         children: [
           textRun('  II. URAIAN — Jawablah pertanyaan berikut secara runtut dan jelas!', {
             bold: true,
-            size: BODY_SIZE,
-            color: NAVY_HEX,
+            color: theme.primary,
           }),
         ],
       }),
@@ -951,19 +930,19 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
     essayItems.forEach((item, idx) => {
       const num = item.nomor_soal || pgItems.length + idx + 1;
       const stimulusText = safeText(item.stimulus, '');
+      children.push(makeSpacerParagraph());
       if (stimulusText && stimulusText !== '-') {
         children.push(
           new Paragraph({
-            spacing: { before: 120, after: 40 },
+            spacing: { ...DOCX_SPACING },
             children: [
               textRun(`Perhatikan stimulus berikut untuk menjawab soal uraian nomor ${num}:`, {
                 italics: true,
-                size: TABLE_SIZE,
-                color: TEXT_MUTED,
+                color: DOCX_TEXT_MUTED,
               }),
             ],
           }),
-          buildStimulusBox(stimulusText),
+          buildStimulusBox(stimulusText, theme),
         );
       }
 
@@ -974,13 +953,13 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
 
       children.push(
         new Paragraph({
-          spacing: { before: 70, after: 90 },
+          spacing: { ...DOCX_SPACING },
           indent: { left: 300, hanging: 260 },
           children: [
-            textRun(`${num}. `, { bold: true, size: BODY_SIZE }),
-            textRun(cleanItem(safeText(item.pertanyaan)), { size: BODY_SIZE }),
+            textRun(`${num}. `, { bold: true }),
+            textRun(cleanItem(safeText(item.pertanyaan))),
             ...(skorNote
-              ? [textRun(skorNote, { italics: true, size: TABLE_SIZE, color: TEXT_MUTED })]
+              ? [textRun(skorNote, { italics: true, color: DOCX_TEXT_MUTED })]
               : []),
           ],
         }),
@@ -1012,7 +991,10 @@ function buildExamPaperSection(pkg: FullAssessmentPackage): ISectionOptions {
  * SECTION 3 (A4 PORTRAIT): KUNCI JAWABAN, PEMBAHASAN & PEDOMAN PENSKORAN
  * ============================================================================ */
 
-function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
+function buildAnswerKeySection(
+  pkg: FullAssessmentPackage,
+  theme: DocThemePalette,
+): ISectionOptions {
   const ctx = resolvePackageContext(pkg);
   const pgItems = pkg.items.filter((it) => !isEssayFormat(it.bentuk_soal));
   const essayItems = pkg.items.filter((it) => isEssayFormat(it.bentuk_soal));
@@ -1020,40 +1002,40 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
   const children: FileChild[] = [
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 40 },
+      spacing: { ...DOCX_SPACING },
       children: [
         textRun('KUNCI JAWABAN, PEMBAHASAN & PEDOMAN PENSKORAN', {
           bold: true,
-          size: TITLE_SIZE,
-          color: NAVY_HEX,
+          size: DOCX_SIZE_TITLE,
+          color: theme.primary,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 150 },
+      spacing: { ...DOCX_SPACING },
       border: {
-        bottom: { style: BorderStyle.DOUBLE, size: 8, color: NAVY_HEX },
+        bottom: { style: BorderStyle.DOUBLE, size: 8, color: theme.primary },
       },
       children: [
         textRun(
           `${ctx.subjectArea.toUpperCase()} • ${ctx.kelas.toUpperCase()} • ${ctx.bab.toUpperCase()} • TAHUN AJARAN ${ctx.tahunAjaran}`,
-          { bold: true, size: SMALL_SIZE, color: TEXT_DARK },
+          { bold: true, color: DOCX_TEXT_BLACK },
         ),
       ],
     }),
+    makeSpacerParagraph(),
   ];
 
   // A. Kunci Pilihan Ganda
   if (pgItems.length > 0) {
     children.push(
       new Paragraph({
-        spacing: { before: 100, after: 70 },
+        spacing: { ...DOCX_SPACING },
         children: [
           textRun('A. Kunci Jawaban & Pembahasan Analitis Pilihan Ganda', {
             bold: true,
-            size: BODY_SIZE,
-            color: NAVY_HEX,
+            color: theme.primary,
           }),
         ],
       }),
@@ -1073,16 +1055,17 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
+                    spacing: { ...DOCX_SPACING },
                     children: [
                       textRun(String(label), {
                         bold: true,
-                        size: TABLE_SIZE,
-                        color: 'FFFFFF',
+                        color: theme.textOnPrimary,
                       }),
                     ],
                   }),
                 ],
-                { widthPct: Number(pct), shading: NAVY_HEX },
+                theme,
+                { widthPct: Number(pct), shading: theme.primary },
               ),
             ),
           }),
@@ -1095,67 +1078,65 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      children: [
-                        textRun(String(item.nomor_soal), { bold: true, size: TABLE_SIZE }),
-                      ],
+                      spacing: { ...DOCX_SPACING },
+                      children: [textRun(String(item.nomor_soal), { bold: true })],
                     }),
                   ],
+                  theme,
                   { widthPct: 7 },
                 ),
                 makeCell(
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
+                      spacing: { ...DOCX_SPACING },
                       children: [
                         textRun(bloom && bloom !== '-' ? `${lvl} (${bloom})` : lvl, {
                           bold: true,
-                          size: TABLE_SIZE,
                         }),
                       ],
                     }),
                   ],
-                  { widthPct: 14, shading: levelShading(lvl) },
+                  theme,
+                  { widthPct: 14, shading: theme.tint },
                 ),
                 makeCell(
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
+                      spacing: { ...DOCX_SPACING },
                       children: [
                         textRun(safeText(item.kunci_jawaban), {
                           bold: true,
-                          size: TABLE_SIZE,
-                          color: NAVY_HEX,
+                          color: theme.primary,
                         }),
                       ],
                     }),
                   ],
+                  theme,
                   { widthPct: 10 },
                 ),
                 makeCell(
                   [
                     new Paragraph({
+                      spacing: { ...DOCX_SPACING },
                       children: [
-                        textRun(
-                          safeText(item.pembahasan || item.pedoman_penskoran),
-                          { size: TABLE_SIZE },
-                        ),
+                        textRun(safeText(item.pembahasan || item.pedoman_penskoran)),
                       ],
                     }),
                   ],
+                  theme,
                   { widthPct: 59 },
                 ),
                 makeCell(
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      children: [
-                        textRun(String(Number(item.bobot_skor) || 2), {
-                          bold: true,
-                          size: TABLE_SIZE,
-                        }),
-                      ],
+                      spacing: { ...DOCX_SPACING },
+                      children: [textRun(String(Number(item.bobot_skor) || 2), { bold: true })],
                     }),
                   ],
+                  theme,
                   { widthPct: 10 },
                 ),
               ],
@@ -1169,13 +1150,13 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
   // B. Kunci & Rubrik Uraian
   if (essayItems.length > 0) {
     children.push(
+      makeSpacerParagraph(),
       new Paragraph({
-        spacing: { before: 180, after: 70 },
+        spacing: { ...DOCX_SPACING },
         children: [
           textRun('B. Kunci Jawaban Model & Pedoman Penskoran Uraian', {
             bold: true,
-            size: BODY_SIZE,
-            color: NAVY_HEX,
+            color: theme.primary,
           }),
         ],
       }),
@@ -1195,16 +1176,17 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
                 [
                   new Paragraph({
                     alignment: AlignmentType.CENTER,
+                    spacing: { ...DOCX_SPACING },
                     children: [
                       textRun(String(label), {
                         bold: true,
-                        size: TABLE_SIZE,
-                        color: 'FFFFFF',
+                        color: theme.textOnPrimary,
                       }),
                     ],
                   }),
                 ],
-                { widthPct: Number(pct), shading: NAVY_HEX },
+                theme,
+                { widthPct: Number(pct), shading: theme.primary },
               ),
             ),
           }),
@@ -1217,60 +1199,59 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      children: [
-                        textRun(String(item.nomor_soal), { bold: true, size: TABLE_SIZE }),
-                      ],
+                      spacing: { ...DOCX_SPACING },
+                      children: [textRun(String(item.nomor_soal), { bold: true })],
                     }),
                   ],
+                  theme,
                   { widthPct: 6 },
                 ),
                 makeCell(
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
+                      spacing: { ...DOCX_SPACING },
                       children: [
                         textRun(bloom && bloom !== '-' ? `${lvl} (${bloom})` : lvl, {
                           bold: true,
-                          size: TABLE_SIZE,
                         }),
                       ],
                     }),
                   ],
-                  { widthPct: 12, shading: levelShading(lvl) },
+                  theme,
+                  { widthPct: 12, shading: theme.tint },
                 ),
                 makeCell(
                   [
                     new Paragraph({
-                      children: [textRun(safeText(item.kunci_jawaban), { size: TABLE_SIZE })],
+                      spacing: { ...DOCX_SPACING },
+                      children: [textRun(safeText(item.kunci_jawaban))],
                     }),
                   ],
+                  theme,
                   { widthPct: 36 },
                 ),
                 makeCell(
                   [
                     new Paragraph({
+                      spacing: { ...DOCX_SPACING },
                       children: [
-                        textRun(
-                          safeText(item.pedoman_penskoran || item.pembahasan),
-                          { size: TABLE_SIZE },
-                        ),
+                        textRun(safeText(item.pedoman_penskoran || item.pembahasan)),
                       ],
                     }),
                   ],
+                  theme,
                   { widthPct: 36 },
                 ),
                 makeCell(
                   [
                     new Paragraph({
                       alignment: AlignmentType.CENTER,
-                      children: [
-                        textRun(String(Number(item.bobot_skor) || 5), {
-                          bold: true,
-                          size: TABLE_SIZE,
-                        }),
-                      ],
+                      spacing: { ...DOCX_SPACING },
+                      children: [textRun(String(Number(item.bobot_skor) || 5), { bold: true })],
                     }),
                   ],
+                  theme,
                   { widthPct: 10 },
                 ),
               ],
@@ -1283,7 +1264,7 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
 
   // Kotak Rumus Konversi Nilai Akhir
   children.push(
-    new Paragraph({ spacing: { before: 180, after: 40 }, children: [] }),
+    makeSpacerParagraph(),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
@@ -1292,25 +1273,26 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
             makeCell(
               [
                 new Paragraph({
-                  spacing: { after: 35 },
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     textRun('RUMUS PENILAIAN AKHIR MURID (SKALA 0–100):', {
                       bold: true,
-                      size: SMALL_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.primary,
                     }),
                   ],
                 }),
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     textRun(
                       `Nilai Akhir = (Skor Perolehan / Skor Maksimal) × 100   |   Total Skor Maksimal Paket = ${ctx.rekap.skor_maksimal}`,
-                      { bold: true, size: BODY_SIZE },
+                      { bold: true },
                     ),
                   ],
                 }),
               ],
-              { widthPct: 100, shading: INDIGO_CELL_HEX },
+              theme,
+              { widthPct: 100, shading: theme.tint },
             ),
           ],
         }),
@@ -1319,10 +1301,7 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
   );
 
   if (!ctx.isAnonymous) {
-    children.push(
-      new Paragraph({ spacing: { before: 220, after: 40 }, children: [] }),
-      buildWordSignatureBlock(pkg),
-    );
+    children.push(makeSpacerParagraph(), buildWordSignatureBlock(pkg, theme));
   }
 
   return {
@@ -1345,19 +1324,29 @@ function buildAnswerKeySection(pkg: FullAssessmentPackage): ISectionOptions {
   };
 }
 
-export function buildFullAssessmentDocument(pkg: FullAssessmentPackage): Document {
+export function buildFullAssessmentDocument(
+  pkg: FullAssessmentPackage,
+  themeColor?: DocThemeColor,
+): Document {
+  const theme = getDocThemePalette(themeColor);
   return new Document({
+    styles: DOCX_DEFAULT_STYLES,
     sections: [
-      buildKisiKisiSection(pkg),
-      buildExamPaperSection(pkg),
-      buildAnswerKeySection(pkg),
+      buildKisiKisiSection(pkg, theme),
+      buildExamPaperSection(pkg, theme),
+      buildAnswerKeySection(pkg, theme),
     ],
   });
 }
 
-export function buildExamPaperOnlyDocument(pkg: FullAssessmentPackage): Document {
+export function buildExamPaperOnlyDocument(
+  pkg: FullAssessmentPackage,
+  themeColor?: DocThemeColor,
+): Document {
+  const theme = getDocThemePalette(themeColor);
   return new Document({
-    sections: [buildExamPaperSection(pkg)],
+    styles: DOCX_DEFAULT_STYLES,
+    sections: [buildExamPaperSection(pkg, theme)],
   });
 }
 
@@ -1563,8 +1552,9 @@ function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
 
 export async function downloadFullAssessmentDocx(
   pkg: FullAssessmentPackage,
+  themeColor?: DocThemeColor,
 ): Promise<string> {
-  const doc = buildFullAssessmentDocument(pkg);
+  const doc = buildFullAssessmentDocument(pkg, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildFullAssessmentDocxFilename(pkg);
   triggerBrowserBlobDownload(blob, filename);
@@ -1573,8 +1563,9 @@ export async function downloadFullAssessmentDocx(
 
 export async function downloadExamPaperOnlyDocx(
   pkg: FullAssessmentPackage,
+  themeColor?: DocThemeColor,
 ): Promise<string> {
-  const doc = buildExamPaperOnlyDocument(pkg);
+  const doc = buildExamPaperOnlyDocument(pkg, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildExamPaperOnlyDocxFilename(pkg);
   triggerBrowserBlobDownload(blob, filename);

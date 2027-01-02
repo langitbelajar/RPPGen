@@ -92,10 +92,12 @@
   body {
     background: #ffffff !important;
     background-image: none !important;
-    color: #0f172a !important;
-    font-size: 10.5pt !important;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+    color: #000000 !important;
+    font-family: "Times New Roman", Times, serif !important;
+    font-size: 11pt !important;
+    line-height: 1 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .glass-panel,
@@ -132,5 +134,46 @@
     padding: 0 !important;
     margin: 0 !important;
     max-width: 100% !important;
+    font-family: "Times New Roman", Times, serif !important;
+    font-size: 11pt !important;
+    line-height: 1 !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-document-sheet * {
+    font-family: "Times New Roman", Times, serif !important;
+    line-height: 1 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .print-document-sheet p,
+  .print-document-sheet li,
+  .print-document-sheet td,
+  .print-document-sheet th,
+  .print-document-sheet span,
+  .print-document-sheet h2,
+  .print-document-sheet h3,
+  .print-document-sheet h4 {
+    font-size: 11pt !important;
+    line-height: 1 !important;
+  }
+
+  .print-document-sheet p,
+  .print-document-sheet li,
+  .print-document-sheet td,
+  .print-document-sheet th {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+
+  .print-document-sheet .print-doc-title,
+  .print-document-sheet h1 {
+    font-family: "Times New Roman", Times, serif !important;
+    font-size: 14pt !important;
+    font-weight: 700 !important;
+    line-height: 1 !important;
   }
 }

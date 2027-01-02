@@ -30,48 +30,27 @@ import {
   toDisplayText,
   toStringList,
 } from './helpers';
-
-const FONT_NAME = 'Calibri';
-const BODY_SIZE = 22; // 11pt in half-points
-const SMALL_SIZE = 20; // 10pt
-const FOOTNOTE_SIZE = 18; // 9pt
-const SECTION_SIZE = 24; // 12pt
-const TITLE_SIZE = 28; // 14pt
-const SUBTITLE_SIZE = 22; // 11pt
-
-const NAVY_HEX = '1E3A8A';
-const NAVY_SOFT_HEX = 'E8EEF9';
-const INDIGO_LIGHT_HEX = 'EEF2FF';
-const EMERALD_LIGHT_HEX = 'ECFDF5';
-const SLATE_HEADER_HEX = 'F1F5F9';
-const BORDER_HEX = 'CBD5E1';
-const TEXT_DARK = '0F172A';
-const TEXT_MUTED = '475569';
+import {
+  DOCX_CELL_MARGINS,
+  DOCX_DEFAULT_STYLES,
+  DOCX_FONT,
+  DOCX_NO_BORDERS,
+  DOCX_SIZE_BODY,
+  DOCX_SIZE_TITLE,
+  DOCX_SPACING,
+  DOCX_TABLE_NO_BORDERS,
+  DOCX_TEXT_BLACK,
+  DOCX_TEXT_MUTED,
+  getDocThemePalette,
+  makeSpacerParagraph,
+  makeThemedBorders,
+  type DocThemeColor,
+  type DocThemePalette,
+} from './docxStyleConfig';
 
 const MARGIN_2CM_TWIPS = 1134; // ~2 cm
 const A4_WIDTH_TWIPS = 11906;
 const A4_HEIGHT_TWIPS = 16838;
-
-const THIN_BORDERS = {
-  top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  bottom: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  left: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-  right: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
-} as const;
-
-const NO_BORDERS = {
-  top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-  right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-} as const;
-
-const CELL_MARGINS = {
-  top: 85,
-  bottom: 85,
-  left: 125,
-  right: 125,
-} as const;
 
 function safeText(value: unknown, fallback = '-'): string {
   const cleaned = toDisplayText(value, '').replace(/\$/g, '').trim();
@@ -94,40 +73,40 @@ function bodyRun(
 ): TextRun {
   return new TextRun({
     text: String(text ?? '').replace(/\$/g, ''),
-    font: FONT_NAME,
-    size: options?.size ?? BODY_SIZE,
+    font: DOCX_FONT,
+    size: options?.size ?? DOCX_SIZE_BODY,
     bold: options?.bold ?? false,
     italics: options?.italics ?? false,
     underline: options?.underline ? { type: UnderlineType.SINGLE } : undefined,
-    color: options?.color ?? TEXT_DARK,
+    color: options?.color ?? DOCX_TEXT_BLACK,
   });
 }
 
-function majorSectionBanner(title: string): Paragraph {
+function majorSectionBanner(title: string, theme: DocThemePalette): Paragraph {
   return new Paragraph({
-    spacing: { before: 280, after: 120 },
-    shading: { type: ShadingType.CLEAR, color: 'auto', fill: NAVY_HEX },
+    spacing: { ...DOCX_SPACING },
+    shading: { type: ShadingType.CLEAR, color: 'auto', fill: theme.primary },
     children: [
       bodyRun(`  ${title}`, {
         bold: true,
-        size: SECTION_SIZE,
-        color: 'FFFFFF',
+        size: DOCX_SIZE_BODY,
+        color: theme.textOnPrimary,
       }),
     ],
   });
 }
 
-function letterSubHeading(title: string): Paragraph {
+function letterSubHeading(title: string, theme: DocThemePalette): Paragraph {
   return new Paragraph({
-    spacing: { before: 180, after: 80 },
+    spacing: { ...DOCX_SPACING },
     border: {
-      bottom: { style: BorderStyle.SINGLE, size: 6, color: NAVY_HEX },
+      bottom: { style: BorderStyle.SINGLE, size: 6, color: theme.primary },
     },
     children: [
       bodyRun(title, {
         bold: true,
-        size: BODY_SIZE,
-        color: NAVY_HEX,
+        size: DOCX_SIZE_BODY,
+        color: theme.primary,
       }),
     ],
   });
@@ -135,14 +114,14 @@ function letterSubHeading(title: string): Paragraph {
 
 function subHeading(title: string): Paragraph {
   return new Paragraph({
-    spacing: { before: 140, after: 60 },
-    children: [bodyRun(title, { bold: true, size: BODY_SIZE, color: TEXT_DARK })],
+    spacing: { ...DOCX_SPACING },
+    children: [bodyRun(title, { bold: true, size: DOCX_SIZE_BODY, color: DOCX_TEXT_BLACK })],
   });
 }
 
 function labeledParagraph(label: string, value: string, indentLeft = 0): Paragraph {
   return new Paragraph({
-    spacing: { after: 60 },
+    spacing: { ...DOCX_SPACING },
     indent: indentLeft > 0 ? { left: indentLeft } : undefined,
     children: [
       bodyRun(`${label}: `, { bold: true }),
@@ -155,7 +134,7 @@ function numberedParagraphs(items: string[], fallback = '-'): Paragraph[] {
   if (items.length === 0) {
     return [
       new Paragraph({
-        spacing: { after: 60 },
+        spacing: { ...DOCX_SPACING },
         children: [bodyRun(fallback)],
       }),
     ];
@@ -163,18 +142,23 @@ function numberedParagraphs(items: string[], fallback = '-'): Paragraph[] {
   return items.map(
     (item, idx) =>
       new Paragraph({
-        spacing: { after: 60 },
+        spacing: { ...DOCX_SPACING },
         indent: { left: 320, hanging: 240 },
         children: [bodyRun(`${idx + 1}. `, { bold: true }), bodyRun(cleanItem(item))],
       }),
   );
 }
 
-function bulletParagraphs(items: string[], fallback = '-', indentLeft = 280): Paragraph[] {
+function bulletParagraphs(
+  items: string[],
+  theme: DocThemePalette,
+  fallback = '-',
+  indentLeft = 280,
+): Paragraph[] {
   if (items.length === 0) {
     return [
       new Paragraph({
-        spacing: { after: 60 },
+        spacing: { ...DOCX_SPACING },
         indent: { left: indentLeft },
         children: [bodyRun(fallback)],
       }),
@@ -183,9 +167,12 @@ function bulletParagraphs(items: string[], fallback = '-', indentLeft = 280): Pa
   return items.map(
     (item) =>
       new Paragraph({
-        spacing: { after: 55 },
+        spacing: { ...DOCX_SPACING },
         indent: { left: indentLeft, hanging: 180 },
-        children: [bodyRun('• ', { bold: true, color: NAVY_HEX }), bodyRun(cleanItem(item))],
+        children: [
+          bodyRun('• ', { bold: true, color: theme.primary }),
+          bodyRun(cleanItem(item)),
+        ],
       }),
   );
 }
@@ -194,18 +181,18 @@ function bulletParagraphsInCell(items: string[], fallback = '-'): Paragraph[] {
   if (items.length === 0) {
     return [
       new Paragraph({
-        spacing: { after: 40 },
-        children: [bodyRun(fallback, { size: SMALL_SIZE })],
+        spacing: { ...DOCX_SPACING },
+        children: [bodyRun(fallback)],
       }),
     ];
   }
   return items.map(
     (item) =>
       new Paragraph({
-        spacing: { after: 55 },
+        spacing: { ...DOCX_SPACING },
         children: [
-          bodyRun('• ', { bold: true, size: SMALL_SIZE }),
-          bodyRun(cleanItem(item), { size: SMALL_SIZE }),
+          bodyRun('• ', { bold: true }),
+          bodyRun(cleanItem(item)),
         ],
       }),
   );
@@ -213,10 +200,11 @@ function bulletParagraphsInCell(items: string[], fallback = '-'): Paragraph[] {
 
 function makeTableCell(
   children: Paragraph[],
+  theme: DocThemePalette,
   options?: {
     widthPct?: number;
     shading?: string;
-    borders?: typeof THIN_BORDERS | typeof NO_BORDERS;
+    borderless?: boolean;
   },
 ): TableCell {
   return new TableCell({
@@ -226,8 +214,8 @@ function makeTableCell(
     shading: options?.shading
       ? { type: ShadingType.CLEAR, color: 'auto', fill: options.shading }
       : undefined,
-    borders: options?.borders ?? THIN_BORDERS,
-    margins: CELL_MARGINS,
+    borders: options?.borderless ? DOCX_NO_BORDERS : makeThemedBorders(theme),
+    margins: DOCX_CELL_MARGINS,
     children,
   });
 }
@@ -257,6 +245,7 @@ function resolveIdentity(
 function buildSignatureBlock(
   id: IdentitasTerkunci,
   tanggalDibuat: string,
+  theme: DocThemePalette,
 ): Table {
   const principalNipFormatted = formatNipDisplay(
     id.principal_nip_type,
@@ -266,32 +255,25 @@ function buildSignatureBlock(
 
   return new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: {
-      top: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      bottom: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      left: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      right: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      insideHorizontal: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-      insideVertical: { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' },
-    },
+    borders: DOCX_TABLE_NO_BORDERS,
     rows: [
       new TableRow({
         children: [
           makeTableCell(
             [
               new Paragraph({
-                spacing: { after: 30 },
+                spacing: { ...DOCX_SPACING },
                 children: [bodyRun('Mengetahui,')],
               }),
               new Paragraph({
-                spacing: { after: 120 },
+                spacing: { ...DOCX_SPACING },
                 children: [bodyRun('Kepala Sekolah,')],
               }),
-              new Paragraph({ children: [bodyRun(' ')] }),
-              new Paragraph({ children: [bodyRun(' ')] }),
-              new Paragraph({ children: [bodyRun(' ')] }),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
               new Paragraph({
-                spacing: { after: 30 },
+                spacing: { ...DOCX_SPACING },
                 children: [
                   bodyRun(safeText(id.principal_name), {
                     bold: true,
@@ -300,26 +282,28 @@ function buildSignatureBlock(
                 ],
               }),
               new Paragraph({
-                children: [bodyRun(principalNipFormatted, { size: SMALL_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [bodyRun(principalNipFormatted)],
               }),
             ],
-            { widthPct: 50, borders: NO_BORDERS },
+            theme,
+            { widthPct: 50, borderless: true },
           ),
           makeTableCell(
             [
               new Paragraph({
-                spacing: { after: 30 },
+                spacing: { ...DOCX_SPACING },
                 children: [bodyRun(safeText(tanggalDibuat))],
               }),
               new Paragraph({
-                spacing: { after: 120 },
+                spacing: { ...DOCX_SPACING },
                 children: [bodyRun('Guru Mata Pelajaran,')],
               }),
-              new Paragraph({ children: [bodyRun(' ')] }),
-              new Paragraph({ children: [bodyRun(' ')] }),
-              new Paragraph({ children: [bodyRun(' ')] }),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
+              makeSpacerParagraph(),
               new Paragraph({
-                spacing: { after: 30 },
+                spacing: { ...DOCX_SPACING },
                 children: [
                   bodyRun(safeText(id.full_name), {
                     bold: true,
@@ -328,10 +312,12 @@ function buildSignatureBlock(
                 ],
               }),
               new Paragraph({
-                children: [bodyRun(teacherNipFormatted, { size: SMALL_SIZE })],
+                spacing: { ...DOCX_SPACING },
+                children: [bodyRun(teacherNipFormatted)],
               }),
             ],
-            { widthPct: 50, borders: NO_BORDERS },
+            theme,
+            { widthPct: 50, borderless: true },
           ),
         ],
       }),
@@ -349,8 +335,10 @@ function buildLkmPageChildren(
     semester: string;
     meetingNum: number;
     pageBreakBefore: boolean;
+    theme: DocThemePalette;
   },
 ): FileChild[] {
+  const { theme } = options;
   const perangkat = meeting.perangkat;
   const lkm = perangkat?.lembar_kerja_murid;
   const isAnonymous = Boolean(options.id.is_anonymous);
@@ -365,26 +353,27 @@ function buildLkmPageChildren(
     new Paragraph({
       pageBreakBefore: options.pageBreakBefore,
       alignment: AlignmentType.CENTER,
-      spacing: { after: 50 },
+      spacing: { ...DOCX_SPACING },
       children: [
         bodyRun(`LAMPIRAN: LEMBAR KERJA MURID (LKM) PERTEMUAN KE-${options.meetingNum}`, {
           bold: true,
-          size: TITLE_SIZE,
-          color: NAVY_HEX,
+          size: DOCX_SIZE_TITLE,
+          color: theme.primary,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 180 },
+      spacing: { ...DOCX_SPACING },
       children: [
         bodyRun(safeText(lkm?.judul_lkm, `LKM ${subtopik}`), {
           bold: true,
-          size: SECTION_SIZE,
-          color: TEXT_DARK,
+          size: DOCX_SIZE_BODY,
+          color: DOCX_TEXT_BLACK,
         }),
       ],
     }),
+    makeSpacerParagraph(),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
       rows: [
@@ -393,41 +382,32 @@ function buildLkmPageChildren(
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    bodyRun('Nama Murid / Kelompok: ', {
-                      bold: true,
-                      size: SMALL_SIZE,
-                    }),
-                    bodyRun('................................................', {
-                      size: SMALL_SIZE,
-                    }),
+                    bodyRun('Nama Murid / Kelompok: ', { bold: true }),
+                    bodyRun('................................................'),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 60 },
             ),
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: isAnonymous
                     ? [
-                        bodyRun('Kelas: ', {
-                          bold: true,
-                          size: SMALL_SIZE,
-                        }),
-                        bodyRun('........................................', {
-                          size: SMALL_SIZE,
-                        }),
+                        bodyRun('Kelas: ', { bold: true }),
+                        bodyRun('........................................'),
                       ]
                     : [
-                        bodyRun('Kelas / Rombel: ', {
-                          bold: true,
-                          size: SMALL_SIZE,
-                        }),
-                        bodyRun(safeText(options.kelas), { size: SMALL_SIZE }),
+                        bodyRun('Kelas / Rombel: ', { bold: true }),
+                        bodyRun(safeText(options.kelas)),
                       ],
                 }),
               ],
+              theme,
               { widthPct: 40 },
             ),
           ],
@@ -437,39 +417,37 @@ function buildLkmPageChildren(
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    bodyRun('Mata Pelajaran: ', {
-                      bold: true,
-                      size: SMALL_SIZE,
-                    }),
-                    bodyRun(safeText(options.id.subject_area), { size: SMALL_SIZE }),
+                    bodyRun('Mata Pelajaran: ', { bold: true }),
+                    bodyRun(safeText(options.id.subject_area)),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 60 },
             ),
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
-                    bodyRun('Bab / Pertemuan: ', {
-                      bold: true,
-                      size: SMALL_SIZE,
-                    }),
-                    bodyRun(`${options.babTitle} (Pertemuan ${options.meetingNum})`, {
-                      size: SMALL_SIZE,
-                    }),
+                    bodyRun('Bab / Pertemuan: ', { bold: true }),
+                    bodyRun(`${options.babTitle} (Pertemuan ${options.meetingNum})`),
                   ],
                 }),
               ],
+              theme,
               { widthPct: 40 },
             ),
           ],
         }),
       ],
     }),
+    makeSpacerParagraph(),
     subHeading('Petunjuk Singkat untuk Murid:'),
     ...numberedParagraphs(petunjukList),
+    makeSpacerParagraph(),
     subHeading('Studi Kasus Kontekstual:'),
     new Table({
       width: { size: 100, type: WidthType.PERCENTAGE },
@@ -479,21 +457,23 @@ function buildLkmPageChildren(
             makeTableCell(
               [
                 new Paragraph({
-                  spacing: { before: 40, after: 40 },
+                  spacing: { ...DOCX_SPACING },
                   children: [bodyRun(safeText(lkm?.studi_kasus_kontekstual))],
                 }),
               ],
-              { widthPct: 100, shading: EMERALD_LIGHT_HEX },
+              theme,
+              { widthPct: 100, shading: theme.tint },
             ),
           ],
         }),
       ],
     }),
+    makeSpacerParagraph(),
     subHeading('Tugas dan Pertanyaan:'),
     ...(tugasList.length > 0
       ? tugasList.flatMap((tugas, idx) => [
           new Paragraph({
-            spacing: { before: 100, after: 50 },
+            spacing: { ...DOCX_SPACING },
             indent: { left: 300, hanging: 240 },
             children: [
               bodyRun(`${idx + 1}. `, { bold: true }),
@@ -501,31 +481,32 @@ function buildLkmPageChildren(
             ],
           }),
           new Paragraph({
-            spacing: { after: 50 },
+            spacing: { ...DOCX_SPACING },
             indent: { left: 260 },
             children: [
               bodyRun(
                 'Jawaban: ............................................................................................................',
-                { size: SMALL_SIZE, color: TEXT_MUTED },
+                { color: DOCX_TEXT_MUTED },
               ),
             ],
           }),
           new Paragraph({
-            spacing: { after: 100 },
+            spacing: { ...DOCX_SPACING },
             indent: { left: 260 },
             children: [
               bodyRun(
                 '..............................................................................................................................',
-                { size: SMALL_SIZE, color: TEXT_MUTED },
+                { color: DOCX_TEXT_MUTED },
               ),
             ],
           }),
         ])
-      : [new Paragraph({ children: [bodyRun('-')] })]),
+      : [new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('-')] })]),
+    makeSpacerParagraph(),
     new Paragraph({
-      spacing: { before: 240 },
+      spacing: { ...DOCX_SPACING },
       border: {
-        top: { style: BorderStyle.SINGLE, size: 4, color: BORDER_HEX },
+        top: { style: BorderStyle.SINGLE, size: 4, color: theme.border },
       },
       alignment: AlignmentType.CENTER,
       children: [
@@ -535,8 +516,7 @@ function buildLkmPageChildren(
             : `Disusun oleh ${safeText(options.id.full_name)} • ${safeText(options.id.school_name)} • Tahun Ajaran ${safeText(options.tahunAjaran)} / Semester ${safeText(options.semester)}`,
           {
             italics: true,
-            size: FOOTNOTE_SIZE,
-            color: TEXT_MUTED,
+            color: DOCX_TEXT_MUTED,
           },
         ),
       ],
@@ -547,6 +527,7 @@ function buildLkmPageChildren(
 function buildMeetingSectionForFullChapter(
   meeting: GeneratedMeetingResponse,
   idx: number,
+  theme: DocThemePalette,
 ): FileChild[] {
   const meta = meeting.metadata_sesi;
   const perangkat = meeting.perangkat;
@@ -615,20 +596,20 @@ function buildMeetingSectionForFullChapter(
   const miskonsepsiItems = toStringList(perangkat?.antisipasi_miskonsepsi);
 
   return [
-    // Subjudul Pertemuan berlatar lembut
+    makeSpacerParagraph(),
+    // Subjudul Pertemuan berlatar lembut sesuai warna tema
     new Paragraph({
-      spacing: { before: 240, after: 100 },
-      shading: { type: ShadingType.CLEAR, color: 'auto', fill: NAVY_SOFT_HEX },
+      spacing: { ...DOCX_SPACING },
+      shading: { type: ShadingType.CLEAR, color: 'auto', fill: theme.tint },
       border: {
-        left: { style: BorderStyle.SINGLE, size: 18, color: NAVY_HEX },
+        left: { style: BorderStyle.SINGLE, size: 18, color: theme.primary },
       },
       children: [
         bodyRun(
           `  PERTEMUAN ${meetingNum} (${jp} JP: ${totalMinutes} MENIT) — Topik: ${subtopik}`,
           {
             bold: true,
-            size: BODY_SIZE,
-            color: NAVY_HEX,
+            color: theme.primary,
           },
         ),
       ],
@@ -638,6 +619,7 @@ function buildMeetingSectionForFullChapter(
     subHeading('Pertanyaan Pemantik:'),
     ...numberedParagraphs(pemantikList),
 
+    makeSpacerParagraph(),
     // Tabel Langkah Pembelajaran (3 kolom)
     subHeading(`Alur Langkah Pembelajaran Pertemuan ${meetingNum}:`),
     new Table({
@@ -649,71 +631,69 @@ function buildMeetingSectionForFullChapter(
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun('Tahap & Menit', {
                       bold: true,
-                      size: SMALL_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.textOnPrimary,
                     }),
                   ],
                 }),
               ],
-              { widthPct: 22, shading: INDIGO_LIGHT_HEX },
+              theme,
+              { widthPct: 22, shading: theme.primary },
             ),
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun('Aktivitas Pembelajaran Resmi', {
                       bold: true,
-                      size: SMALL_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.textOnPrimary,
                     }),
                   ],
                 }),
               ],
-              { widthPct: 42, shading: INDIGO_LIGHT_HEX },
+              theme,
+              { widthPct: 42, shading: theme.primary },
             ),
             makeTableCell(
               [
                 new Paragraph({
+                  spacing: { ...DOCX_SPACING },
                   children: [
                     bodyRun('Panduan / Skrip Aksi Guru', {
                       bold: true,
-                      size: SMALL_SIZE,
-                      color: NAVY_HEX,
+                      color: theme.textOnPrimary,
                     }),
                   ],
                 }),
               ],
-              { widthPct: 36, shading: INDIGO_LIGHT_HEX },
+              theme,
+              { widthPct: 36, shading: theme.primary },
             ),
           ],
         }),
         ...stepRows.map((row) => {
           const tahapParagraphs: Paragraph[] = [
             new Paragraph({
-              spacing: { after: 35 },
-              children: [bodyRun(row.tahap, { bold: true, size: SMALL_SIZE })],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(row.tahap, { bold: true })],
             }),
             new Paragraph({
-              spacing: { after: 35 },
-              children: [
-                bodyRun(row.durasi, {
-                  size: SMALL_SIZE,
-                  color: TEXT_MUTED,
-                }),
-              ],
+              spacing: { ...DOCX_SPACING },
+              children: [bodyRun(row.durasi, { color: DOCX_TEXT_MUTED })],
             }),
           ];
           if (row.prinsip && row.prinsip !== '-') {
             tahapParagraphs.push(
               new Paragraph({
+                spacing: { ...DOCX_SPACING },
                 children: [
                   bodyRun(`Prinsip: ${row.prinsip}`, {
                     italics: true,
-                    size: FOOTNOTE_SIZE,
-                    color: NAVY_HEX,
+                    color: theme.primary,
                   }),
                 ],
               }),
@@ -724,10 +704,8 @@ function buildMeetingSectionForFullChapter(
           if (row.skripLabel) {
             skripParagraphs.push(
               new Paragraph({
-                spacing: { after: 40 },
-                children: [
-                  bodyRun(row.skripLabel, { bold: true, size: SMALL_SIZE }),
-                ],
+                spacing: { ...DOCX_SPACING },
+                children: [bodyRun(row.skripLabel, { bold: true })],
               }),
             );
           }
@@ -735,15 +713,16 @@ function buildMeetingSectionForFullChapter(
 
           return new TableRow({
             children: [
-              makeTableCell(tahapParagraphs, { widthPct: 22 }),
-              makeTableCell(bulletParagraphsInCell(row.aktivitas), { widthPct: 42 }),
-              makeTableCell(skripParagraphs, { widthPct: 36 }),
+              makeTableCell(tahapParagraphs, theme, { widthPct: 22 }),
+              makeTableCell(bulletParagraphsInCell(row.aktivitas), theme, { widthPct: 42 }),
+              makeTableCell(skripParagraphs, theme, { widthPct: 36 }),
             ],
           });
         }),
       ],
     }),
 
+    makeSpacerParagraph(),
     // Diferensiasi Pembelajaran Pertemuan [i] (2 kolom)
     subHeading(`Diferensiasi Pembelajaran Pertemuan ${meetingNum}:`),
     new Table({
@@ -755,17 +734,21 @@ function buildMeetingSectionForFullChapter(
               makeTableCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(label, { bold: true, size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(label, { bold: true })],
                   }),
                 ],
-                { widthPct: 28, shading: SLATE_HEADER_HEX },
+                theme,
+                { widthPct: 28, shading: theme.tint },
               ),
               makeTableCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(desc, { size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(desc)],
                   }),
                 ],
+                theme,
                 { widthPct: 72 },
               ),
             ],
@@ -773,6 +756,7 @@ function buildMeetingSectionForFullChapter(
       ),
     }),
 
+    makeSpacerParagraph(),
     // Ceklis Observasi Cepat Pertemuan [i] (4 kolom)
     subHeading(`Ceklis Observasi Cepat Pertemuan ${meetingNum}:`),
     new Table({
@@ -785,16 +769,17 @@ function buildMeetingSectionForFullChapter(
               makeTableCell(
                 [
                   new Paragraph({
+                    spacing: { ...DOCX_SPACING },
                     children: [
                       bodyRun(heading, {
                         bold: true,
-                        size: SMALL_SIZE,
-                        color: NAVY_HEX,
+                        color: theme.textOnPrimary,
                       }),
                     ],
                   }),
                 ],
-                { widthPct: 25, shading: INDIGO_LIGHT_HEX },
+                theme,
+                { widthPct: 25, shading: theme.primary },
               ),
           ),
         }),
@@ -806,46 +791,41 @@ function buildMeetingSectionForFullChapter(
                     makeTableCell(
                       [
                         new Paragraph({
-                          children: [
-                            bodyRun(safeText(item?.indikator), {
-                              bold: true,
-                              size: SMALL_SIZE,
-                            }),
-                          ],
+                          spacing: { ...DOCX_SPACING },
+                          children: [bodyRun(safeText(item?.indikator), { bold: true })],
                         }),
                       ],
+                      theme,
                       { widthPct: 25 },
                     ),
                     makeTableCell(
                       [
                         new Paragraph({
-                          children: [
-                            bodyRun(safeText(item?.mulai_berkembang), {
-                              size: SMALL_SIZE,
-                            }),
-                          ],
+                          spacing: { ...DOCX_SPACING },
+                          children: [bodyRun(safeText(item?.mulai_berkembang))],
                         }),
                       ],
+                      theme,
                       { widthPct: 25 },
                     ),
                     makeTableCell(
                       [
                         new Paragraph({
-                          children: [
-                            bodyRun(safeText(item?.cakap), { size: SMALL_SIZE }),
-                          ],
+                          spacing: { ...DOCX_SPACING },
+                          children: [bodyRun(safeText(item?.cakap))],
                         }),
                       ],
+                      theme,
                       { widthPct: 25 },
                     ),
                     makeTableCell(
                       [
                         new Paragraph({
-                          children: [
-                            bodyRun(safeText(item?.mahir), { size: SMALL_SIZE }),
-                          ],
+                          spacing: { ...DOCX_SPACING },
+                          children: [bodyRun(safeText(item?.mahir))],
                         }),
                       ],
+                      theme,
                       { widthPct: 25 },
                     ),
                   ],
@@ -854,26 +834,28 @@ function buildMeetingSectionForFullChapter(
           : [
               new TableRow({
                 children: [
-                  makeTableCell([new Paragraph({ children: [bodyRun('-')] })]),
-                  makeTableCell([new Paragraph({ children: [bodyRun('-')] })]),
-                  makeTableCell([new Paragraph({ children: [bodyRun('-')] })]),
-                  makeTableCell([new Paragraph({ children: [bodyRun('-')] })]),
+                  makeTableCell([new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('-')] })], theme),
+                  makeTableCell([new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('-')] })], theme),
+                  makeTableCell([new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('-')] })], theme),
+                  makeTableCell([new Paragraph({ spacing: { ...DOCX_SPACING }, children: [bodyRun('-')] })], theme),
                 ],
               }),
             ]),
       ],
     }),
 
+    makeSpacerParagraph(),
     // Antisipasi Miskonsepsi & Skenario Cadangan (Plan B)
     subHeading(
       `Antisipasi Miskonsepsi & Skenario Cadangan (Plan B) Pertemuan ${meetingNum}:`,
     ),
     new Paragraph({
-      spacing: { after: 45 },
+      spacing: { ...DOCX_SPACING },
       children: [bodyRun('Antisipasi Miskonsepsi Murid:', { bold: true })],
     }),
     ...bulletParagraphs(
       miskonsepsiItems,
+      theme,
       'Guru memantau pemahaman konsep inti murid dan segera meluruskan kekeliruan yang muncul saat diskusi kelas.',
     ),
     labeledParagraph(
@@ -886,7 +868,9 @@ function buildMeetingSectionForFullChapter(
 export function buildFullChapterRppmDocument(
   rppmHeader: GenerateRppmHeaderResponse | null | undefined,
   meetingsArray: GeneratedMeetingResponse[],
+  themeColor?: DocThemeColor,
 ): Document {
+  const theme = getDocThemePalette(themeColor);
   const safeMeetings = Array.isArray(meetingsArray) ? meetingsArray : [];
   const id = resolveIdentity(rppmHeader, safeMeetings);
   const metaBab = rppmHeader?.metadata_bab;
@@ -930,45 +914,47 @@ export function buildFullChapterRppmDocument(
   children.push(
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 60 },
+      spacing: { ...DOCX_SPACING },
       children: [
         bodyRun('RENCANA PELAKSANAAN PEMBELAJARAN MENDALAM (RPPM)', {
           bold: true,
-          size: TITLE_SIZE,
-          color: NAVY_HEX,
+          size: DOCX_SIZE_TITLE,
+          color: theme.primary,
         }),
       ],
     }),
     new Paragraph({
       alignment: AlignmentType.CENTER,
-      spacing: { after: 180 },
+      spacing: { ...DOCX_SPACING },
       border: {
-        bottom: { style: BorderStyle.DOUBLE, size: 8, color: NAVY_HEX },
+        bottom: { style: BorderStyle.DOUBLE, size: 8, color: theme.primary },
       },
       children: [
         bodyRun(
           `MATA PELAJARAN: ${safeText(id.subject_area).toUpperCase()} | ${babTitle.toUpperCase()}`,
           {
             bold: true,
-            size: SUBTITLE_SIZE,
-            color: TEXT_DARK,
+            size: DOCX_SIZE_BODY,
+            color: DOCX_TEXT_BLACK,
           },
         ),
       ],
     }),
+    makeSpacerParagraph(),
   );
 
   // =========================================================
   // BAGIAN I. IDENTIFIKASI
   // =========================================================
-  children.push(majorSectionBanner('BAGIAN I. IDENTIFIKASI'));
+  children.push(majorSectionBanner('BAGIAN I. IDENTIFIKASI', theme));
+  children.push(makeSpacerParagraph());
 
   // A. IDENTITAS RPPM
   const isAnonymous = Boolean(id.is_anonymous);
   const kelasAnonymous = metaBab?.grade_level
     ? `Kelas ${metaBab.grade_level}`
     : kelas;
-  children.push(letterSubHeading('A. IDENTITAS RPPM'));
+  children.push(letterSubHeading('A. IDENTITAS RPPM', theme));
   const identityRows: Array<[string, string]> = isAnonymous
     ? [
         ['Mata Pelajaran', safeText(id.subject_area)],
@@ -1001,17 +987,21 @@ export function buildFullChapterRppmDocument(
               makeTableCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(label, { bold: true, size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(label, { bold: true })],
                   }),
                 ],
-                { widthPct: 34, shading: SLATE_HEADER_HEX },
+                theme,
+                { widthPct: 34, shading: theme.tint },
               ),
               makeTableCell(
                 [
                   new Paragraph({
-                    children: [bodyRun(value, { size: SMALL_SIZE })],
+                    spacing: { ...DOCX_SPACING },
+                    children: [bodyRun(value)],
                   }),
                 ],
+                theme,
                 { widthPct: 66 },
               ),
             ],
@@ -1023,12 +1013,13 @@ export function buildFullChapterRppmDocument(
   // B. IDENTIFIKASI KESIAPAN MURID
   const kesiapan = kerangka?.identifikasi_kesiapan_murid;
   children.push(
-    letterSubHeading('B. IDENTIFIKASI KESIAPAN MURID'),
+    makeSpacerParagraph(),
+    letterSubHeading('B. IDENTIFIKASI KESIAPAN MURID', theme),
     labeledParagraph('Pengetahuan Awal', safeText(kesiapan?.pengetahuan_awal)),
     labeledParagraph('Minat', safeText(kesiapan?.minat)),
     labeledParagraph('Latar Belakang', safeText(kesiapan?.latar_belakang)),
     new Paragraph({
-      spacing: { before: 40, after: 40 },
+      spacing: { ...DOCX_SPACING },
       children: [bodyRun('Kebutuhan Belajar Murid:', { bold: true })],
     }),
     labeledParagraph(
@@ -1055,9 +1046,10 @@ export function buildFullChapterRppmDocument(
     : [];
 
   children.push(
-    letterSubHeading('C. KARAKTERISTIK MATERI PELAJARAN'),
+    makeSpacerParagraph(),
+    letterSubHeading('C. KARAKTERISTIK MATERI PELAJARAN', theme),
     new Paragraph({
-      spacing: { after: 40 },
+      spacing: { ...DOCX_SPACING },
       children: [bodyRun('Jenis Pengetahuan:', { bold: true })],
     }),
     labeledParagraph(
@@ -1077,23 +1069,29 @@ export function buildFullChapterRppmDocument(
     labeledParagraph('Tingkat Kesulitan', safeText(karakteristik?.tingkat_kesulitan)),
     labeledParagraph('Struktur Materi', safeText(karakteristik?.struktur_materi)),
     new Paragraph({
-      spacing: { before: 40, after: 40 },
+      spacing: { ...DOCX_SPACING },
       children: [bodyRun('Integrasi Nilai & Karakter:', { bold: true })],
     }),
     ...(nilaiKarakter.length > 0
       ? nilaiKarakter.map(
           (item) =>
             new Paragraph({
-              spacing: { after: 50 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 280, hanging: 180 },
               children: [
-                bodyRun('• ', { bold: true, color: NAVY_HEX }),
+                bodyRun('• ', { bold: true, color: theme.primary }),
                 bodyRun(`${safeText(item?.nilai)}: `, { bold: true }),
                 bodyRun(safeText(item?.deskripsi)),
               ],
             }),
         )
-      : [new Paragraph({ indent: { left: 280 }, children: [bodyRun('-')] })]),
+      : [
+          new Paragraph({
+            spacing: { ...DOCX_SPACING },
+            indent: { left: 280 },
+            children: [bodyRun('-')],
+          }),
+        ]),
   );
 
   // D. DIMENSI PROFIL LULUSAN
@@ -1102,12 +1100,13 @@ export function buildFullChapterRppmDocument(
     : [];
 
   children.push(
-    letterSubHeading('D. DIMENSI PROFIL LULUSAN'),
+    makeSpacerParagraph(),
+    letterSubHeading('D. DIMENSI PROFIL LULUSAN', theme),
     ...(dimensiList.length > 0
       ? dimensiList.map((item, idx) => {
           if (typeof item === 'string') {
             return new Paragraph({
-              spacing: { after: 55 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 320, hanging: 240 },
               children: [
                 bodyRun(`${idx + 1}. `, { bold: true }),
@@ -1118,7 +1117,7 @@ export function buildFullChapterRppmDocument(
           const dimName = safeText(item?.dimensi, '');
           const dimDesc = safeText(item?.deskripsi, '');
           return new Paragraph({
-            spacing: { after: 55 },
+            spacing: { ...DOCX_SPACING },
             indent: { left: 320, hanging: 240 },
             children: [
               bodyRun(`${idx + 1}. `, { bold: true }),
@@ -1129,13 +1128,22 @@ export function buildFullChapterRppmDocument(
             ],
           });
         })
-      : [new Paragraph({ children: [bodyRun('-')] })]),
+      : [
+          new Paragraph({
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('-')],
+          }),
+        ]),
   );
 
   // =========================================================
   // BAGIAN II. DESAIN PEMBELAJARAN
   // =========================================================
-  children.push(majorSectionBanner('BAGIAN II. DESAIN PEMBELAJARAN'));
+  children.push(
+    makeSpacerParagraph(),
+    majorSectionBanner('BAGIAN II. DESAIN PEMBELAJARAN', theme),
+    makeSpacerParagraph(),
+  );
 
   // A. CAPAIAN PEMBELAJARAN (CP)
   const cpLines = safeText(kerangka?.cp_fokus_bab || metaBab?.cp_text)
@@ -1143,9 +1151,9 @@ export function buildFullChapterRppmDocument(
     .map((line) => line.trim())
     .filter(Boolean);
   children.push(
-    letterSubHeading('A. CAPAIAN PEMBELAJARAN (CP)'),
+    letterSubHeading('A. CAPAIAN PEMBELAJARAN (CP)', theme),
     ...(cpLines.length > 0
-      ? cpLines.map((line, idx) => {
+      ? cpLines.map((line) => {
           const colonIdx = line.indexOf(':');
           const runs: TextRun[] =
             colonIdx > 0 && colonIdx <= 42
@@ -1155,13 +1163,13 @@ export function buildFullChapterRppmDocument(
                 ]
               : [bodyRun(line)];
           return new Paragraph({
-            spacing: { after: idx === cpLines.length - 1 ? 80 : 50 },
+            spacing: { ...DOCX_SPACING },
             children: runs,
           });
         })
       : [
           new Paragraph({
-            spacing: { after: 80 },
+            spacing: { ...DOCX_SPACING },
             children: [bodyRun('-')],
           }),
         ]),
@@ -1172,30 +1180,36 @@ export function buildFullChapterRppmDocument(
     ? kerangka.lintas_disiplin_ilmu
     : [];
   children.push(
-    letterSubHeading('B. LINTAS DISIPLIN ILMU'),
+    makeSpacerParagraph(),
+    letterSubHeading('B. LINTAS DISIPLIN ILMU', theme),
     ...(lintasList.length > 0
       ? lintasList.map((item) => {
           if (typeof item === 'string') {
             return new Paragraph({
-              spacing: { after: 50 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 280, hanging: 180 },
               children: [
-                bodyRun('• ', { bold: true, color: NAVY_HEX }),
+                bodyRun('• ', { bold: true, color: theme.primary }),
                 bodyRun(cleanItem(item)),
               ],
             });
           }
           return new Paragraph({
-            spacing: { after: 50 },
+            spacing: { ...DOCX_SPACING },
             indent: { left: 280, hanging: 180 },
             children: [
-              bodyRun('• ', { bold: true, color: NAVY_HEX }),
+              bodyRun('• ', { bold: true, color: theme.primary }),
               bodyRun(`${safeText(item?.mata_pelajaran)}: `, { bold: true }),
               bodyRun(safeText(item?.keterkaitan)),
             ],
           });
         })
-      : [new Paragraph({ children: [bodyRun('-')] })]),
+      : [
+          new Paragraph({
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('-')],
+          }),
+        ]),
   );
 
   // C. TUJUAN PEMBELAJARAN
@@ -1207,7 +1221,7 @@ export function buildFullChapterRppmDocument(
       ? rencanaPertemuan.map(
           (rp, idx) =>
             new Paragraph({
-              spacing: { after: 60 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 320, hanging: 240 },
               children: [
                 bodyRun(
@@ -1225,7 +1239,7 @@ export function buildFullChapterRppmDocument(
           const jp = extractMeetingJp(m) ?? 2;
           const tpText = safeCleanList(m.perangkat?.tujuan_pembelajaran).join('; ') || '-';
           return new Paragraph({
-            spacing: { after: 60 },
+            spacing: { ...DOCX_SPACING },
             indent: { left: 320, hanging: 240 },
             children: [
               bodyRun(`Pertemuan ${num} (${jp} JP): `, { bold: true }),
@@ -1235,17 +1249,24 @@ export function buildFullChapterRppmDocument(
         });
 
   children.push(
-    letterSubHeading('C. TUJUAN PEMBELAJARAN'),
+    makeSpacerParagraph(),
+    letterSubHeading('C. TUJUAN PEMBELAJARAN', theme),
     ...(tpParagraphs.length > 0
       ? tpParagraphs
-      : [new Paragraph({ children: [bodyRun('-')] })]),
+      : [
+          new Paragraph({
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('-')],
+          }),
+        ]),
   );
 
   // D. TOPIK PEMBELAJARAN KONTEKSTUAL
   children.push(
-    letterSubHeading('D. TOPIK PEMBELAJARAN KONTEKSTUAL'),
+    makeSpacerParagraph(),
+    letterSubHeading('D. TOPIK PEMBELAJARAN KONTEKSTUAL', theme),
     new Paragraph({
-      spacing: { after: 80 },
+      spacing: { ...DOCX_SPACING },
       children: [bodyRun(safeText(kerangka?.topik_pembelajaran_kontekstual))],
     }),
   );
@@ -1258,11 +1279,12 @@ export function buildFullChapterRppmDocument(
   const digitalList = safeCleanList(kp?.pemanfaatan_digital);
 
   children.push(
-    letterSubHeading('E. KERANGKA PEMBELAJARAN'),
+    makeSpacerParagraph(),
+    letterSubHeading('E. KERANGKA PEMBELAJARAN', theme),
     subHeading('1. Praktik Pedagogis'),
     labeledParagraph('Model Pembelajaran', safeText(pp?.model_pembelajaran), 220),
     new Paragraph({
-      spacing: { after: 35 },
+      spacing: { ...DOCX_SPACING },
       indent: { left: 220 },
       children: [bodyRun('Pendekatan Deep Learning:', { bold: true })],
     }),
@@ -1283,7 +1305,7 @@ export function buildFullChapterRppmDocument(
     ),
     labeledParagraph('Metode Pembelajaran', safeText(pp?.metode_pembelajaran), 220),
     new Paragraph({
-      spacing: { after: 35 },
+      spacing: { ...DOCX_SPACING },
       indent: { left: 220 },
       children: [bodyRun('Strategi Pembelajaran Berdiferensiasi:', { bold: true })],
     }),
@@ -1291,6 +1313,7 @@ export function buildFullChapterRppmDocument(
     labeledParagraph('Proses', safeText(pp?.strategi_diferensiasi?.proses), 420),
     labeledParagraph('Produk', safeText(pp?.strategi_diferensiasi?.produk), 420),
 
+    makeSpacerParagraph(),
     subHeading('2. Kemitraan Pembelajaran'),
     labeledParagraph('Lingkungan Sekolah', safeText(km?.lingkungan_sekolah), 220),
     labeledParagraph(
@@ -1300,6 +1323,7 @@ export function buildFullChapterRppmDocument(
     ),
     labeledParagraph('Mitra Pendukung', safeText(km?.mitra_pendukung), 220),
 
+    makeSpacerParagraph(),
     subHeading('3. Lingkungan Belajar'),
     labeledParagraph('Ruang Fisik', safeText(lb?.ruang_fisik), 220),
     labeledParagraph(
@@ -1309,19 +1333,24 @@ export function buildFullChapterRppmDocument(
     ),
     labeledParagraph('Budaya Belajar', safeText(lb?.budaya_belajar), 220),
 
+    makeSpacerParagraph(),
     subHeading('4. Pemanfaatan Digital / Media Alternatif'),
-    ...bulletParagraphs(digitalList, '-', 300),
+    ...bulletParagraphs(digitalList, theme, '-', 300),
   );
 
   // =========================================================
   // BAGIAN III. LANGKAH-LANGKAH PEMBELAJARAN BERDIFERENSIASI
   // =========================================================
   children.push(
-    majorSectionBanner('BAGIAN III. LANGKAH-LANGKAH PEMBELAJARAN BERDIFERENSIASI'),
+    makeSpacerParagraph(),
+    majorSectionBanner(
+      'BAGIAN III. LANGKAH-LANGKAH PEMBELAJARAN BERDIFERENSIASI',
+      theme,
+    ),
   );
 
   safeMeetings.forEach((meeting, idx) => {
-    children.push(...buildMeetingSectionForFullChapter(meeting, idx));
+    children.push(...buildMeetingSectionForFullChapter(meeting, idx, theme));
   });
 
   // =========================================================
@@ -1338,14 +1367,18 @@ export function buildFullChapterRppmDocument(
     : [];
 
   children.push(
-    majorSectionBanner('BAGIAN IV. ASESMEN PEMBELAJARAN (1 BAB)'),
-    letterSubHeading('A. Asesmen Diagnostik (Awal Bab)'),
-    ...bulletParagraphs(diagnostikList),
+    makeSpacerParagraph(),
+    majorSectionBanner('BAGIAN IV. ASESMEN PEMBELAJARAN (1 BAB)', theme),
+    makeSpacerParagraph(),
+    letterSubHeading('A. Asesmen Diagnostik (Awal Bab)', theme),
+    ...bulletParagraphs(diagnostikList, theme),
 
-    letterSubHeading('B. Asesmen Formatif (Proses)'),
-    ...bulletParagraphs(formatifList),
+    makeSpacerParagraph(),
+    letterSubHeading('B. Asesmen Formatif (Proses)', theme),
+    ...bulletParagraphs(formatifList, theme),
 
-    letterSubHeading('C. Asesmen Sumatif (Akhir Bab)'),
+    makeSpacerParagraph(),
+    letterSubHeading('C. Asesmen Sumatif (Akhir Bab)', theme),
     subHeading('1. Penilaian Non-Tes (Produk/Proyek & Praktik/Kinerja)'),
     labeledParagraph(
       'Produk / Proyek',
@@ -1358,6 +1391,7 @@ export function buildFullChapterRppmDocument(
       220,
     ),
 
+    makeSpacerParagraph(),
     subHeading('2. Contoh Tes Tertulis — Soal Pilihan Ganda'),
     ...(pgList.length > 0
       ? pgList.flatMap((soal, idx) => {
@@ -1365,7 +1399,7 @@ export function buildFullChapterRppmDocument(
           const optionKeys = ['A', 'B', 'C', 'D'] as const;
           return [
             new Paragraph({
-              spacing: { before: 70, after: 30 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 300, hanging: 240 },
               children: [
                 bodyRun(`${idx + 1}. `, { bold: true }),
@@ -1377,24 +1411,30 @@ export function buildFullChapterRppmDocument(
               .map(
                 (k) =>
                   new Paragraph({
-                    spacing: { after: 20 },
+                    spacing: { ...DOCX_SPACING },
                     indent: { left: 460, hanging: 220 },
                     children: [
-                      bodyRun(`${k}. `, { bold: true, size: SMALL_SIZE }),
-                      bodyRun(cleanItem(opsi[k]), { size: SMALL_SIZE }),
+                      bodyRun(`${k}. `, { bold: true }),
+                      bodyRun(cleanItem(opsi[k])),
                     ],
                   }),
               ),
           ];
         })
-      : [new Paragraph({ children: [bodyRun('-')] })]),
+      : [
+          new Paragraph({
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('-')],
+          }),
+        ]),
 
+    makeSpacerParagraph(),
     subHeading('3. Contoh Tes Tertulis — Soal Uraian / Esai'),
     ...(uraianList.length > 0
       ? uraianList.map(
           (soal, idx) =>
             new Paragraph({
-              spacing: { before: 60, after: 45 },
+              spacing: { ...DOCX_SPACING },
               indent: { left: 300, hanging: 240 },
               children: [
                 bodyRun(`${idx + 1}. `, { bold: true }),
@@ -1402,32 +1442,36 @@ export function buildFullChapterRppmDocument(
               ],
             }),
         )
-      : [new Paragraph({ children: [bodyRun('-')] })]),
+      : [
+          new Paragraph({
+            spacing: { ...DOCX_SPACING },
+            children: [bodyRun('-')],
+          }),
+        ]),
 
+    makeSpacerParagraph(),
     subHeading('4. Kunci Jawaban & Pedoman Penskoran'),
     ...(pgList.length > 0
       ? [
           new Paragraph({
-            spacing: { after: 35 },
+            spacing: { ...DOCX_SPACING },
             children: [bodyRun('Kunci Jawaban Pilihan Ganda:', { bold: true })],
           }),
           ...pgList.map(
             (soal, idx) =>
               new Paragraph({
-                spacing: { after: 40 },
+                spacing: { ...DOCX_SPACING },
                 indent: { left: 300, hanging: 240 },
                 children: [
-                  bodyRun(`${idx + 1}. `, { bold: true, size: SMALL_SIZE }),
+                  bodyRun(`${idx + 1}. `, { bold: true }),
                   bodyRun(`Jawaban: ${safeText(soal?.kunci)}`, {
                     bold: true,
-                    size: SMALL_SIZE,
-                    color: NAVY_HEX,
+                    color: theme.primary,
                   }),
                   ...(soal?.pembahasan
                     ? [
                         bodyRun(` — ${cleanItem(soal.pembahasan)}`, {
-                          size: SMALL_SIZE,
-                          color: TEXT_MUTED,
+                          color: DOCX_TEXT_MUTED,
                         }),
                       ]
                     : []),
@@ -1438,20 +1482,19 @@ export function buildFullChapterRppmDocument(
       : []),
     ...(uraianList.length > 0
       ? [
+          makeSpacerParagraph(),
           new Paragraph({
-            spacing: { before: 80, after: 35 },
+            spacing: { ...DOCX_SPACING },
             children: [bodyRun('Pedoman Penskoran Uraian:', { bold: true })],
           }),
           ...uraianList.map(
             (soal, idx) =>
               new Paragraph({
-                spacing: { after: 50 },
+                spacing: { ...DOCX_SPACING },
                 indent: { left: 300, hanging: 240 },
                 children: [
-                  bodyRun(`${idx + 1}. `, { bold: true, size: SMALL_SIZE }),
-                  bodyRun(cleanItem(soal?.pedoman_penskoran || '-'), {
-                    size: SMALL_SIZE,
-                  }),
+                  bodyRun(`${idx + 1}. `, { bold: true }),
+                  bodyRun(cleanItem(soal?.pedoman_penskoran || '-')),
                 ],
               }),
           ),
@@ -1464,8 +1507,9 @@ export function buildFullChapterRppmDocument(
   // =========================================================
   if (!isAnonymous) {
     children.push(
-      new Paragraph({ spacing: { before: 260, after: 60 }, children: [] }),
-      buildSignatureBlock(id, tanggalDibuat),
+      makeSpacerParagraph(),
+      makeSpacerParagraph(),
+      buildSignatureBlock(id, tanggalDibuat, theme),
     );
   }
 
@@ -1483,6 +1527,7 @@ export function buildFullChapterRppmDocument(
         semester,
         meetingNum,
         pageBreakBefore: true,
+        theme,
       }),
     );
   });
@@ -1493,7 +1538,9 @@ export function buildFullChapterRppmDocument(
 export function buildLkmOnlyDocument(
   rppmHeader: GenerateRppmHeaderResponse | null | undefined,
   meetingsArray: GeneratedMeetingResponse[],
+  themeColor?: DocThemeColor,
 ): Document {
+  const theme = getDocThemePalette(themeColor);
   const safeMeetings = Array.isArray(meetingsArray) ? meetingsArray : [];
   const id = resolveIdentity(rppmHeader, safeMeetings);
   const metaBab = rppmHeader?.metadata_bab;
@@ -1527,6 +1574,7 @@ export function buildLkmOnlyDocument(
         semester,
         meetingNum,
         pageBreakBefore: idx > 0,
+        theme,
       }),
     );
   });
@@ -1541,7 +1589,9 @@ export function buildLkmOnlyDocument(
 export function buildSingleMeetingDocument(
   meetingData: GeneratedMeetingResponse,
   fallbackIndex = 1,
+  themeColor?: DocThemeColor,
 ): Document {
+  const theme = getDocThemePalette(themeColor);
   const meta = meetingData.metadata_sesi;
   const id = resolveIdentity(null, [meetingData]);
   const babTitle = safeText(meta?.bab || meetingData.perangkat?.judul_perangkat);
@@ -1551,12 +1601,13 @@ export function buildSingleMeetingDocument(
   const meetingNum = meta?.pertemuan_ke ?? fallbackIndex;
 
   const children: FileChild[] = [
-    ...buildMeetingSectionForFullChapter(meetingData, meetingNum - 1),
+    ...buildMeetingSectionForFullChapter(meetingData, meetingNum - 1, theme),
     ...(id.is_anonymous
       ? []
       : [
-          new Paragraph({ spacing: { before: 220, after: 40 }, children: [] }),
-          buildSignatureBlock(id, safeText(meta?.tanggal_dibuat)),
+          makeSpacerParagraph(),
+          makeSpacerParagraph(),
+          buildSignatureBlock(id, safeText(meta?.tanggal_dibuat), theme),
         ]),
     ...buildLkmPageChildren(meetingData, {
       id,
@@ -1566,6 +1617,7 @@ export function buildSingleMeetingDocument(
       semester,
       meetingNum,
       pageBreakBefore: true,
+      theme,
     }),
   ];
 
@@ -1574,12 +1626,14 @@ export function buildSingleMeetingDocument(
 
 export function buildAllMeetingsDocument(
   meetingsArray: GeneratedMeetingResponse[],
+  themeColor?: DocThemeColor,
 ): Document {
-  return buildFullChapterRppmDocument(null, meetingsArray);
+  return buildFullChapterRppmDocument(null, meetingsArray, themeColor);
 }
 
 function wrapInA4Document(children: FileChild[]): Document {
   return new Document({
+    styles: DOCX_DEFAULT_STYLES,
     sections: [
       {
         properties: {
@@ -1617,11 +1671,12 @@ function triggerBrowserBlobDownload(blob: Blob, filename: string): void {
 export async function downloadFullChapterRppmDocx(
   rppmHeader: GenerateRppmHeaderResponse | null | undefined,
   meetingsArray: GeneratedMeetingResponse[],
+  themeColor?: DocThemeColor,
 ): Promise<string> {
   if (!meetingsArray || meetingsArray.length === 0) {
     throw new Error('Belum ada perangkat RPPM yang dapat diunduh.');
   }
-  const doc = buildFullChapterRppmDocument(rppmHeader, meetingsArray);
+  const doc = buildFullChapterRppmDocument(rppmHeader, meetingsArray, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildFullChapterRppmFilename(rppmHeader, meetingsArray);
   triggerBrowserBlobDownload(blob, filename);
@@ -1631,11 +1686,12 @@ export async function downloadFullChapterRppmDocx(
 export async function downloadLkmOnlyDocx(
   rppmHeader: GenerateRppmHeaderResponse | null | undefined,
   meetingsArray: GeneratedMeetingResponse[],
+  themeColor?: DocThemeColor,
 ): Promise<string> {
   if (!meetingsArray || meetingsArray.length === 0) {
     throw new Error('Belum ada Lampiran LKM yang dapat diunduh.');
   }
-  const doc = buildLkmOnlyDocument(rppmHeader, meetingsArray);
+  const doc = buildLkmOnlyDocument(rppmHeader, meetingsArray, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildLkmOnlyFilename(rppmHeader, meetingsArray);
   triggerBrowserBlobDownload(blob, filename);
@@ -1645,8 +1701,9 @@ export async function downloadLkmOnlyDocx(
 export async function downloadSingleMeetingDocx(
   meetingData: GeneratedMeetingResponse,
   fallbackIndex = 1,
+  themeColor?: DocThemeColor,
 ): Promise<string> {
-  const doc = buildSingleMeetingDocument(meetingData, fallbackIndex);
+  const doc = buildSingleMeetingDocument(meetingData, fallbackIndex, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildSingleMeetingFilename(meetingData, fallbackIndex);
   triggerBrowserBlobDownload(blob, filename);
@@ -1655,11 +1712,12 @@ export async function downloadSingleMeetingDocx(
 
 export async function downloadAllMeetingsDocx(
   meetingsArray: GeneratedMeetingResponse[],
+  themeColor?: DocThemeColor,
 ): Promise<string> {
   if (!meetingsArray || meetingsArray.length === 0) {
     throw new Error('Belum ada perangkat RPPM yang dapat diunduh.');
   }
-  const doc = buildAllMeetingsDocument(meetingsArray);
+  const doc = buildAllMeetingsDocument(meetingsArray, themeColor);
   const blob = await Packer.toBlob(doc);
   const filename = buildAllMeetingsFilename(meetingsArray);
   triggerBrowserBlobDownload(blob, filename);

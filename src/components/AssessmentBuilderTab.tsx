@@ -62,6 +62,7 @@ import {
 import { extractRelevantCpForChapter } from '../utils/cpClauseFilter';
 import { CpPreviewBox } from './CpPreviewBox';
 import { CurriculumEditionToggle } from './CurriculumEditionToggle';
+import { DocThemeColorPicker, useDocThemeColor } from './DocThemeColorPicker';
 
 interface AssessmentBuilderTabProps {
   mode: 'teacher' | 'admin';
@@ -533,11 +534,16 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
     };
   }, [assessmentResult, isAdminMode, schoolProfile]);
 
+  const { themeColor, palette, setThemeColor } = useDocThemeColor();
+
   async function handleDownloadFullWord() {
     if (!effectiveAssessmentResult) return;
     setDownloadingKey('full-word');
     try {
-      const filename = await downloadFullAssessmentDocx(effectiveAssessmentResult);
+      const filename = await downloadFullAssessmentDocx(
+        effectiveAssessmentResult,
+        themeColor,
+      );
       onNotify('success', `Paket Lengkap Word (${filename}) berhasil diunduh.`);
     } catch {
       onNotify('error', 'Gagal membuat file Word Paket Lengkap.');
@@ -550,7 +556,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
     if (!effectiveAssessmentResult) return;
     setDownloadingKey('paper-only');
     try {
-      const filename = await downloadExamPaperOnlyDocx(effectiveAssessmentResult);
+      const filename = await downloadExamPaperOnlyDocx(
+        effectiveAssessmentResult,
+        themeColor,
+      );
       onNotify('success', `Naskah Soal Saja (${filename}) berhasil diunduh.`);
     } catch {
       onNotify('error', 'Gagal membuat file Word Naskah Soal.');
@@ -1156,7 +1165,11 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                     ' Seluruh dokumen dicetak bersih tanpa identitas sekolah, guru, maupun kepala sekolah.'}
                 </p>
 
-                <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                <div className="mt-3">
+                  <DocThemeColorPicker value={themeColor} onChange={setThemeColor} />
+                </div>
+
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     data-testid="btn-download-assessment-full-word"
@@ -1274,10 +1287,17 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
           {previewTab === 'kisi' && (
             <div
               data-testid="assessment-preview-kisi"
-              className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+              data-doc-theme={themeColor}
+              className="print-document-sheet rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
             >
-              <div className="border-b-2 border-indigo-900 pb-4 text-center">
-                <h3 className="text-base font-bold tracking-tight text-indigo-950 sm:text-lg">
+              <div
+                className="border-b-2 pb-4 text-center"
+                style={{ borderBottomColor: palette.primaryHex }}
+              >
+                <h3
+                  className="print-doc-title text-base font-bold tracking-tight sm:text-lg"
+                  style={{ color: palette.primaryHex }}
+                >
                   KISI-KISI ASESMEN BERBASIS ANALISIS
                 </h3>
                 <p className="mt-1 text-xs font-semibold text-slate-700 sm:text-sm">
@@ -1315,9 +1335,15 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                 assessmentResult.metadata_asesmen.cp_text.trim() !== '-' && (
                   <div
                     data-testid="assessment-preview-cp-text"
-                    className="mt-4 rounded-xl border border-slate-200/90 bg-slate-50/85 px-4 py-3 text-xs leading-relaxed text-slate-700"
+                    className="mt-4 rounded-xl border px-4 py-3 text-xs leading-relaxed text-slate-700"
+                    style={{
+                      backgroundColor: palette.tintHex,
+                      borderColor: palette.borderHex,
+                    }}
                   >
-                    <p className="font-semibold text-indigo-950">Capaian Pembelajaran (CP):</p>
+                    <p className="font-semibold" style={{ color: palette.primaryHex }}>
+                      Capaian Pembelajaran (CP):
+                    </p>
                     <div className="mt-1.5 space-y-1 text-slate-800">
                       {safeStr(assessmentResult.metadata_asesmen.cp_text)
                         .split(/\r?\n/)
@@ -1364,18 +1390,38 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                     {assessmentResult.rekap_proporsi.hots_pct}%)
                   </p>
                 </div>
-                <div className="rounded-xl border border-indigo-200 bg-indigo-50/80 p-3.5">
-                  <p className="text-xs font-semibold text-indigo-900">Total Skor Maksimal</p>
-                  <p className="mt-1 text-lg font-bold tabular-nums text-indigo-900">
+                <div
+                  className="rounded-xl border p-3.5"
+                  style={{
+                    backgroundColor: palette.tintHex,
+                    borderColor: palette.borderHex,
+                  }}
+                >
+                  <p className="text-xs font-semibold" style={{ color: palette.primaryHex }}>
+                    Total Skor Maksimal
+                  </p>
+                  <p
+                    className="mt-1 text-lg font-bold tabular-nums"
+                    style={{ color: palette.primaryHex }}
+                  >
                     {assessmentResult.rekap_proporsi.skor_maksimal} poin
                   </p>
                 </div>
               </div>
 
               {/* Tabel Kisi-Kisi Lengkap (8 Kolom) */}
-              <div className="mt-5 overflow-x-auto rounded-2xl border border-slate-200">
+              <div
+                className="mt-5 overflow-x-auto rounded-2xl border"
+                style={{ borderColor: palette.borderHex }}
+              >
                 <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                  <thead className="bg-indigo-950 text-white">
+                  <thead
+                    data-testid="assessment-kisi-head"
+                    style={{
+                      backgroundColor: palette.primaryHex,
+                      color: '#FFFFFF',
+                    }}
+                  >
                     <tr>
                       <th className="px-3 py-3 text-center font-semibold">No</th>
                       <th className="px-3 py-3 font-semibold">Tujuan Pembelajaran</th>
@@ -1424,7 +1470,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                           <td className="px-3 py-3 text-center font-medium text-slate-700 whitespace-nowrap">
                             {safeStr(row.bentuk_soal)}
                           </td>
-                          <td className="px-3 py-3 text-center font-bold tabular-nums text-indigo-900">
+                          <td
+                            className="px-3 py-3 text-center font-bold tabular-nums"
+                            style={{ color: palette.primaryHex }}
+                          >
                             {Number(row.bobot_skor) || 0}
                           </td>
                         </tr>
@@ -1432,7 +1481,13 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                     })}
                   </tbody>
                   <tfoot>
-                    <tr className="bg-indigo-50/90 font-bold text-indigo-950">
+                    <tr
+                      className="font-bold"
+                      style={{
+                        backgroundColor: palette.tintHex,
+                        color: palette.primaryHex,
+                      }}
+                    >
                       <td colSpan={7} className="px-3 py-3 text-right">
                         Total Skor Maksimal ({assessmentResult.rekap_proporsi.total_soal} Butir Soal)
                       </td>
@@ -1461,16 +1516,23 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
           {previewTab === 'paper' && (
             <div
               data-testid="assessment-preview-paper"
-              className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9"
+              data-doc-theme={themeColor}
+              className="print-document-sheet rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-9"
             >
               {/* Kop Lembar Ujian Resmi */}
-              <div className="border-b-2 border-indigo-950 pb-4 text-center">
+              <div
+                className="border-b-2 pb-4 text-center"
+                style={{ borderBottomColor: palette.primaryHex }}
+              >
                 {!previewIsAnonymous && (
                   <p className="text-xs font-bold uppercase tracking-wide text-slate-800 sm:text-sm">
                     {safeStr(assessmentResult.identitas_terkunci.school_name)}
                   </p>
                 )}
-                <h3 className="mt-1 text-base font-bold uppercase tracking-tight text-indigo-950 sm:text-xl">
+                <h3
+                  className="print-doc-title mt-1 text-base font-bold uppercase tracking-tight sm:text-xl"
+                  style={{ color: palette.primaryHex }}
+                >
                   {safeStr(assessmentResult.metadata_asesmen.assessment_type)}
                 </h3>
                 <p className="mt-1 text-xs font-semibold text-slate-700 sm:text-sm">
@@ -1486,7 +1548,13 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               </div>
 
               {/* Kotak Identitas Pengerjaan Murid */}
-              <div className="mt-5 grid grid-cols-1 gap-3 rounded-xl border border-slate-300 bg-slate-50/70 p-4 text-xs text-slate-800 sm:grid-cols-2 sm:text-sm">
+              <div
+                className="mt-5 grid grid-cols-1 gap-3 rounded-xl border p-4 text-xs text-slate-800 sm:grid-cols-2 sm:text-sm"
+                style={{
+                  backgroundColor: palette.tintHex,
+                  borderColor: palette.borderHex,
+                }}
+              >
                 <p>
                   <strong className="font-semibold">Nama Murid:</strong>{' '}
                   ........................................................
@@ -1513,8 +1581,14 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               </div>
 
               {/* Petunjuk Umum */}
-              <div className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-bold uppercase tracking-wide text-indigo-950">
+              <div
+                className="mt-5 rounded-xl border bg-white p-4"
+                style={{ borderColor: palette.borderHex }}
+              >
+                <p
+                  className="text-xs font-bold uppercase tracking-wide"
+                  style={{ color: palette.primaryHex }}
+                >
                   Petunjuk Umum:
                 </p>
                 <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-relaxed text-slate-700 sm:text-sm">
@@ -1527,7 +1601,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               {/* Bagian I: Pilihan Ganda */}
               {pgQuestions.length > 0 && (
                 <div className="mt-7 space-y-6">
-                  <div className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-950">
+                  <div
+                    className="rounded-xl px-4 py-2.5 text-sm font-bold text-white"
+                    style={{ backgroundColor: palette.primaryHex, color: '#FFFFFF' }}
+                  >
                     Bagian I: Pilihan Ganda — Pilihlah satu jawaban yang paling tepat (A, B, C, atau
                     D)!
                   </div>
@@ -1542,7 +1619,14 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                         className="space-y-3 border-b border-slate-100 pb-5 last:border-b-0"
                       >
                         {stim && stim !== '-' && (
-                          <div className="rounded-lg border border-slate-200 border-l-4 border-l-indigo-400 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-800 whitespace-pre-line sm:text-sm">
+                          <div
+                            className="rounded-lg border border-l-4 px-4 py-3 text-xs leading-relaxed text-slate-800 whitespace-pre-line sm:text-sm"
+                            style={{
+                              backgroundColor: palette.tintHex,
+                              borderColor: palette.borderHex,
+                              borderLeftColor: palette.primaryHex,
+                            }}
+                          >
                             {stim}
                           </div>
                         )}
@@ -1571,7 +1655,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               {/* Bagian II: Uraian */}
               {essayQuestions.length > 0 && (
                 <div className="mt-8 space-y-6">
-                  <div className="rounded-xl bg-indigo-50 px-4 py-2.5 text-sm font-bold text-indigo-950">
+                  <div
+                    className="rounded-xl px-4 py-2.5 text-sm font-bold text-white"
+                    style={{ backgroundColor: palette.primaryHex, color: '#FFFFFF' }}
+                  >
                     Bagian II: Uraian — Jawablah pertanyaan berikut secara runtut dan jelas!
                   </div>
 
@@ -1584,7 +1671,14 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                         className="space-y-3 border-b border-slate-100 pb-5 last:border-b-0"
                       >
                         {stim && stim !== '-' && (
-                          <div className="rounded-lg border border-slate-200 border-l-4 border-l-indigo-400 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-800 whitespace-pre-line sm:text-sm">
+                          <div
+                            className="rounded-lg border border-l-4 px-4 py-3 text-xs leading-relaxed text-slate-800 whitespace-pre-line sm:text-sm"
+                            style={{
+                              backgroundColor: palette.tintHex,
+                              borderColor: palette.borderHex,
+                              borderLeftColor: palette.primaryHex,
+                            }}
+                          >
                             {stim}
                           </div>
                         )}
@@ -1611,10 +1705,17 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
           {previewTab === 'key' && (
             <div
               data-testid="assessment-preview-key"
-              className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
+              data-doc-theme={themeColor}
+              className="print-document-sheet rounded-3xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7"
             >
-              <div className="border-b-2 border-indigo-900 pb-4 text-center">
-                <h3 className="text-base font-bold tracking-tight text-indigo-950 sm:text-lg">
+              <div
+                className="border-b-2 pb-4 text-center"
+                style={{ borderBottomColor: palette.primaryHex }}
+              >
+                <h3
+                  className="print-doc-title text-base font-bold tracking-tight sm:text-lg"
+                  style={{ color: palette.primaryHex }}
+                >
                   KUNCI JAWABAN, PEMBAHASAN &amp; PEDOMAN PENSKORAN
                 </h3>
                 <p className="mt-1 text-xs font-semibold text-slate-700 sm:text-sm">
@@ -1630,12 +1731,20 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               {/* A. Tabel Kunci & Pembahasan Pilihan Ganda */}
               {pgQuestions.length > 0 && (
                 <div className="mt-6">
-                  <h4 className="mb-3 text-sm font-bold text-indigo-950">
+                  <h4 className="mb-3 text-sm font-bold" style={{ color: palette.primaryHex }}>
                     A. Kunci Jawaban &amp; Pembahasan Pilihan Ganda
                   </h4>
-                  <div className="overflow-x-auto rounded-2xl border border-slate-200">
+                  <div
+                    className="overflow-x-auto rounded-2xl border"
+                    style={{ borderColor: palette.borderHex }}
+                  >
                     <table className="min-w-full divide-y divide-slate-200 text-left text-xs">
-                      <thead className="bg-indigo-950 text-white">
+                      <thead
+                        style={{
+                          backgroundColor: palette.primaryHex,
+                          color: '#FFFFFF',
+                        }}
+                      >
                         <tr>
                           <th className="px-3 py-3 text-center font-semibold">No</th>
                           <th className="px-3 py-3 text-center font-semibold">Level</th>
@@ -1664,7 +1773,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                                   {bloom && bloom !== '-' ? `${lvl} · ${bloom}` : lvl}
                                 </span>
                               </td>
-                              <td className="px-3 py-3 text-center text-sm font-bold text-indigo-900">
+                              <td
+                                className="px-3 py-3 text-center text-sm font-bold"
+                                style={{ color: palette.primaryHex }}
+                              >
                                 {safeStr(item.kunci_jawaban)}
                               </td>
                               <td className="px-3 py-3 leading-relaxed text-slate-700">
@@ -1685,7 +1797,7 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               {/* B. Kunci & Rubrik Penskoran Uraian */}
               {essayQuestions.length > 0 && (
                 <div className="mt-7">
-                  <h4 className="mb-3 text-sm font-bold text-indigo-950">
+                  <h4 className="mb-3 text-sm font-bold" style={{ color: palette.primaryHex }}>
                     B. Kunci Jawaban Model &amp; Pedoman Penskoran Soal Uraian
                   </h4>
                   <div className="space-y-3">
@@ -1697,11 +1809,18 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                       return (
                         <div
                           key={`key-essay-${item.nomor_soal}`}
-                          className="rounded-2xl border border-slate-200 bg-slate-50/60 p-4 text-xs sm:text-sm"
+                          className="rounded-2xl border p-4 text-xs sm:text-sm"
+                          style={{
+                            backgroundColor: palette.tintHex,
+                            borderColor: palette.borderHex,
+                          }}
                         >
                           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-indigo-950">
+                              <span
+                                className="font-bold"
+                                style={{ color: palette.primaryHex }}
+                              >
                                 Soal Uraian No. {item.nomor_soal}
                               </span>
                               <span
@@ -1712,13 +1831,19 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                                 {bloom && bloom !== '-' ? `${lvl} · ${bloom}` : lvl}
                               </span>
                             </div>
-                            <span className="font-bold tabular-nums text-indigo-900">
+                            <span
+                              className="font-bold tabular-nums"
+                              style={{ color: palette.primaryHex }}
+                            >
                               Skor Maks: {Number(item.bobot_skor) || 5}
                             </span>
                           </div>
 
                           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-                            <div className="rounded-xl border border-slate-200 bg-white p-3">
+                            <div
+                              className="rounded-xl border bg-white p-3"
+                              style={{ borderColor: palette.borderHex }}
+                            >
                               <p className="mb-1 text-xs font-bold text-slate-800">
                                 Kunci Jawaban Model:
                               </p>
@@ -1726,7 +1851,10 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
                                 {safeStr(item.kunci_jawaban)}
                               </p>
                             </div>
-                            <div className="rounded-xl border border-slate-200 bg-white p-3">
+                            <div
+                              className="rounded-xl border bg-white p-3"
+                              style={{ borderColor: palette.borderHex }}
+                            >
                               <p className="mb-1 text-xs font-bold text-slate-800">
                                 Pedoman Pembagian Skor:
                               </p>
@@ -1745,18 +1873,29 @@ export const AssessmentBuilderTab: React.FC<AssessmentBuilderTabProps> = ({
               {/* Kotak Rumus Penilaian Akhir */}
               <div
                 data-testid="assessment-grading-formula"
-                className="mt-6 flex items-start gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/80 p-4 text-xs text-indigo-950 sm:text-sm"
+                className="mt-6 flex items-start gap-3 rounded-2xl border p-4 text-xs sm:text-sm"
+                style={{
+                  backgroundColor: palette.tintHex,
+                  borderColor: palette.borderHex,
+                  color: palette.primaryHex,
+                }}
               >
                 <ShieldCheck
-                  className="mt-0.5 h-5 w-5 shrink-0 text-indigo-800"
+                  className="mt-0.5 h-5 w-5 shrink-0"
+                  style={{ color: palette.primaryHex }}
                   aria-hidden="true"
                 />
                 <div>
-                  <p className="font-bold text-indigo-950">Rumus Penilaian Akhir Murid</p>
-                  <p className="mt-1 font-semibold tabular-nums text-indigo-900">
+                  <p className="font-bold" style={{ color: palette.primaryHex }}>
+                    Rumus Penilaian Akhir Murid
+                  </p>
+                  <p
+                    className="mt-1 font-semibold tabular-nums"
+                    style={{ color: palette.primaryHex }}
+                  >
                     Nilai Akhir = (Skor Perolehan / Skor Maksimal) × 100
                   </p>
-                  <p className="mt-0.5 text-xs tabular-nums text-indigo-800/90">
+                  <p className="mt-0.5 text-xs tabular-nums text-slate-700">
                     Total Skor Maksimal Paket ini: {assessmentResult.rekap_proporsi.skor_maksimal}{' '}
                     poin ({assessmentResult.rekap_proporsi.jumlah_pg} PG +{' '}
                     {assessmentResult.rekap_proporsi.jumlah_uraian} Uraian).

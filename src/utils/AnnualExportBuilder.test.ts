@@ -337,3 +337,43 @@ test('anonymous mode strips all school, teacher, principal, NIP, and signature b
   assert.equal(teacherWordXml.includes('Siti Rahmawati, S.Pd.'), true);
   assert.equal(teacherWordXml.includes('Mengetahui,'), true);
 });
+
+test('AnnualExportBuilder Word enforces Times New Roman 11pt/14pt, Single 1.0 spacing, and dynamic theme colors', async () => {
+  const sample = makeSampleAnnualPlan();
+  const greenBuf = await Packer.toBuffer(
+    buildAnnualWordDocument(sample, 'dark_green'),
+  );
+  const greenXml = extractAnnualWordXml(greenBuf);
+
+  assert.equal(greenXml.includes('Times New Roman'), true);
+  assert.equal(greenXml.includes('Calibri'), false);
+  assert.equal(greenXml.includes('Arial'), false);
+
+  const sizes = [...greenXml.matchAll(/w:sz w:val="(\d+)"/g)].map((m) => m[1]);
+  assert.ok(sizes.length > 10, 'Expected explicit font size tags in Annual Word XML');
+  for (const sz of sizes) {
+    assert.ok(
+      sz === '22' || sz === '28',
+      `Unexpected font size w:sz=${sz} in Annual Word DOCX (only 22 and 28 allowed)`,
+    );
+  }
+  assert.ok(sizes.includes('28'), 'Annual Word main titles should use 14pt (28)');
+  assert.ok(sizes.includes('22'), 'Annual Word body & tables should use 11pt (22)');
+
+  const spacings = [...greenXml.matchAll(/<w:spacing\b([^/>]*)\/>/g)].map((m) => m[1]);
+  assert.ok(spacings.length > 10);
+  for (const attrs of spacings) {
+    assert.ok(
+      attrs.includes('w:before="0"') &&
+        attrs.includes('w:after="0"') &&
+        attrs.includes('w:line="240"'),
+      `Non-uniform spacing found in Annual Word DOCX: <w:spacing${attrs}/>`,
+    );
+  }
+
+  assert.equal(greenXml.includes('14532D'), true);
+  assert.equal(greenXml.includes('F0FDF4'), true);
+  assert.equal(greenXml.includes('86EFAC'), true);
+  assert.equal(greenXml.includes('1E3A8A'), false);
+});
+
